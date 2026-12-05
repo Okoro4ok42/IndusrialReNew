@@ -1,0 +1,23 @@
+{
+    "itemGroup.ir.main":  "Industrial ReNew",
+    "block.ir.potted_rubber_sapling":  "Potted Rubber Sapling",
+    "block.ir.rubber_sapling":  "Rubber Sapling",
+    "block.ir.rubber_fence":  "Rubber Fence",
+    "block.ir.rubber_trapdoor":  "Rubber Trapdoor",
+    "entity.ir.rubber_boat":  "Rubber Boat",
+    "block.ir.rubber_planks":  "Rubber Planks",
+    "block.ir.rubber_door":  "Rubber Door",
+    "block.ir.rubber_log_sap":  "Resinous Rubber Log",
+    "block.ir.rubber_stairs":  "Rubber Stairs",
+    "block.ir.rubber_button":  "Rubber Button",
+    "block.ir.rubber_slab":  "Rubber Slab",
+    "block.ir.rubber_leaf_carpet":  "Rubber Leaf Carpet",
+    "block.ir.stripped_rubber_wood":  "Stripped Rubber Wood",
+    "block.ir.rubber_leaves":  "Rubber Leaves",
+    "block.ir.rubber_pressure_plate":  "Rubber Pressure Plate",
+    "block.ir.stripped_rubber_log":  "Stripped Rubber Log",
+    "item.ir.rubber_boat":  "Rubber Boat",
+    "block.ir.rubber_log":  "Rubber Log",
+    "block.ir.rubber_wood":  "Rubber Wood",
+    "block.ir.rubber_fence_gate":  "Rubber Fence Gate"
+}

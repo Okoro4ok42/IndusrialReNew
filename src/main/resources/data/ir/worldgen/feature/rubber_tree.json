@@ -1,0 +1,252 @@
+{
+    "minimum_size":  {
+                         "upper_size":  1,
+                         "lower_size":  0,
+                         "limit":  1,
+                         "type":  "minecraft:two_layers_feature_size"
+                     },
+    "trunk_provider":  {
+                           "id":  "ir:rubber_log",
+                           "properties":  {
+                                              "axis":  "y"
+                                          }
+                       },
+    "type":  "minecraft:tree",
+    "below_trunk_provider":  "minecraft:soil_beneath_tree",
+    "decorators":  [
+                       {
+                           "type":  "ir:rubber_sap_decorator"
+                       },
+                       {
+                           "radius":  3,
+                           "height":  2,
+                           "tries":  24,
+                           "type":  "minecraft:place_on_ground",
+                           "block_state_provider":  {
+                                                        "entries":  [
+                                                                        {
+                                                                            "weight":  1,
+                                                                            "data":  {
+                                                                                         "id":  "ir:rubber_leaf_carpet",
+                                                                                         "properties":  {
+                                                                                                            "stage":  "1",
+                                                                                                            "facing":  "north"
+                                                                                                        }
+                                                                                     }
+                                                                        },
+                                                                        {
+                                                                            "weight":  1,
+                                                                            "data":  {
+                                                                                         "id":  "ir:rubber_leaf_carpet",
+                                                                                         "properties":  {
+                                                                                                            "stage":  "1",
+                                                                                                            "facing":  "east"
+                                                                                                        }
+                                                                                     }
+                                                                        },
+                                                                        {
+                                                                            "weight":  1,
+                                                                            "data":  {
+                                                                                         "id":  "ir:rubber_leaf_carpet",
+                                                                                         "properties":  {
+                                                                                                            "stage":  "1",
+                                                                                                            "facing":  "south"
+                                                                                                        }
+                                                                                     }
+                                                                        },
+                                                                        {
+                                                                            "weight":  1,
+                                                                            "data":  {
+                                                                                         "id":  "ir:rubber_leaf_carpet",
+                                                                                         "properties":  {
+                                                                                                            "stage":  "1",
+                                                                                                            "facing":  "west"
+                                                                                                        }
+                                                                                     }
+                                                                        },
+                                                                        {
+                                                                            "weight":  1,
+                                                                            "data":  {
+                                                                                         "id":  "ir:rubber_leaf_carpet",
+                                                                                         "properties":  {
+                                                                                                            "stage":  "1",
+                                                                                                            "facing":  "north"
+                                                                                                        }
+                                                                                     }
+                                                                        },
+                                                                        {
+                                                                            "weight":  1,
+                                                                            "data":  {
+                                                                                         "id":  "ir:rubber_leaf_carpet",
+                                                                                         "properties":  {
+                                                                                                            "stage":  "1",
+                                                                                                            "facing":  "east"
+                                                                                                        }
+                                                                                     }
+                                                                        },
+                                                                        {
+                                                                            "weight":  1,
+                                                                            "data":  {
+                                                                                         "id":  "ir:rubber_leaf_carpet",
+                                                                                         "properties":  {
+                                                                                                            "stage":  "1",
+                                                                                                            "facing":  "south"
+                                                                                                        }
+                                                                                     }
+                                                                        },
+                                                                        {
+                                                                            "weight":  1,
+                                                                            "data":  {
+                                                                                         "id":  "ir:rubber_leaf_carpet",
+                                                                                         "properties":  {
+                                                                                                            "stage":  "1",
+                                                                                                            "facing":  "west"
+                                                                                                        }
+                                                                                     }
+                                                                        },
+                                                                        {
+                                                                            "weight":  1,
+                                                                            "data":  {
+                                                                                         "id":  "ir:rubber_leaf_carpet",
+                                                                                         "properties":  {
+                                                                                                            "stage":  "2",
+                                                                                                            "facing":  "north"
+                                                                                                        }
+                                                                                     }
+                                                                        },
+                                                                        {
+                                                                            "weight":  1,
+                                                                            "data":  {
+                                                                                         "id":  "ir:rubber_leaf_carpet",
+                                                                                         "properties":  {
+                                                                                                            "stage":  "2",
+                                                                                                            "facing":  "east"
+                                                                                                        }
+                                                                                     }
+                                                                        },
+                                                                        {
+                                                                            "weight":  1,
+                                                                            "data":  {
+                                                                                         "id":  "ir:rubber_leaf_carpet",
+                                                                                         "properties":  {
+                                                                                                            "stage":  "2",
+                                                                                                            "facing":  "south"
+                                                                                                        }
+                                                                                     }
+                                                                        },
+                                                                        {
+                                                                            "weight":  1,
+                                                                            "data":  {
+                                                                                         "id":  "ir:rubber_leaf_carpet",
+                                                                                         "properties":  {
+                                                                                                            "stage":  "2",
+                                                                                                            "facing":  "west"
+                                                                                                        }
+                                                                                     }
+                                                                        },
+                                                                        {
+                                                                            "weight":  1,
+                                                                            "data":  {
+                                                                                         "id":  "ir:rubber_leaf_carpet",
+                                                                                         "properties":  {
+                                                                                                            "stage":  "2",
+                                                                                                            "facing":  "north"
+                                                                                                        }
+                                                                                     }
+                                                                        },
+                                                                        {
+                                                                            "weight":  1,
+                                                                            "data":  {
+                                                                                         "id":  "ir:rubber_leaf_carpet",
+                                                                                         "properties":  {
+                                                                                                            "stage":  "2",
+                                                                                                            "facing":  "east"
+                                                                                                        }
+                                                                                     }
+                                                                        },
+                                                                        {
+                                                                            "weight":  1,
+                                                                            "data":  {
+                                                                                         "id":  "ir:rubber_leaf_carpet",
+                                                                                         "properties":  {
+                                                                                                            "stage":  "2",
+                                                                                                            "facing":  "south"
+                                                                                                        }
+                                                                                     }
+                                                                        },
+                                                                        {
+                                                                            "weight":  1,
+                                                                            "data":  {
+                                                                                         "id":  "ir:rubber_leaf_carpet",
+                                                                                         "properties":  {
+                                                                                                            "stage":  "2",
+                                                                                                            "facing":  "west"
+                                                                                                        }
+                                                                                     }
+                                                                        },
+                                                                        {
+                                                                            "weight":  1,
+                                                                            "data":  {
+                                                                                         "id":  "ir:rubber_leaf_carpet",
+                                                                                         "properties":  {
+                                                                                                            "stage":  "3",
+                                                                                                            "facing":  "north"
+                                                                                                        }
+                                                                                     }
+                                                                        },
+                                                                        {
+                                                                            "weight":  1,
+                                                                            "data":  {
+                                                                                         "id":  "ir:rubber_leaf_carpet",
+                                                                                         "properties":  {
+                                                                                                            "stage":  "3",
+                                                                                                            "facing":  "east"
+                                                                                                        }
+                                                                                     }
+                                                                        },
+                                                                        {
+                                                                            "weight":  1,
+                                                                            "data":  {
+                                                                                         "id":  "ir:rubber_leaf_carpet",
+                                                                                         "properties":  {
+                                                                                                            "stage":  "3",
+                                                                                                            "facing":  "south"
+                                                                                                        }
+                                                                                     }
+                                                                        },
+                                                                        {
+                                                                            "weight":  1,
+                                                                            "data":  {
+                                                                                         "id":  "ir:rubber_leaf_carpet",
+                                                                                         "properties":  {
+                                                                                                            "stage":  "3",
+                                                                                                            "facing":  "west"
+                                                                                                        }
+                                                                                     }
+                                                                        }
+                                                                    ],
+                                                        "type":  "minecraft:weighted"
+                                                    }
+                       }
+                   ],
+    "ignore_vines":  true,
+    "trunk_placer":  {
+                         "height_rand_a":  2,
+                         "height_rand_b":  0,
+                         "type":  "minecraft:straight_trunk_placer",
+                         "base_height":  5
+                     },
+    "foliage_placer":  {
+                           "offset":  0,
+                           "radius":  2,
+                           "type":  "ir:rubber_foliage_placer"
+                       },
+    "foliage_provider":  {
+                             "id":  "ir:rubber_leaves",
+                             "properties":  {
+                                                "waterlogged":  "false",
+                                                "persistent":  "false",
+                                                "distance":  "7"
+                                            }
+                         }
+}

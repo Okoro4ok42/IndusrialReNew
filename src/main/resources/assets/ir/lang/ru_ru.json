@@ -1,0 +1,23 @@
+{
+    "itemGroup.ir.main":  "Industrial ReNew",
+    "block.ir.potted_rubber_sapling":  "Саженец гевеи в горшке",
+    "block.ir.rubber_sapling":  "Саженец гевеи",
+    "block.ir.rubber_fence":  "Забор из гевеи",
+    "block.ir.rubber_trapdoor":  "Люк из гевеи",
+    "entity.ir.rubber_boat":  "Лодка из гевеи",
+    "block.ir.rubber_planks":  "Доски из гевеи",
+    "block.ir.rubber_door":  "Дверь из гевеи",
+    "block.ir.rubber_log_sap":  "Смолящееся бревно гевеи",
+    "block.ir.rubber_stairs":  "Ступеньки из гевеи",
+    "block.ir.rubber_button":  "Кнопка из гевеи",
+    "block.ir.rubber_slab":  "Плита из гевеи",
+    "block.ir.rubber_leaf_carpet":  "Опавшая листва гевеи",
+    "block.ir.stripped_rubber_wood":  "Обтёсанная древесина гевеи",
+    "block.ir.rubber_leaves":  "Листва гевеи",
+    "block.ir.rubber_pressure_plate":  "Нажимная плита из гевеи",
+    "block.ir.stripped_rubber_log":  "Обтёсанное бревно гевеи",
+    "item.ir.rubber_boat":  "Лодка из гевеи",
+    "block.ir.rubber_log":  "Бревно гевеи",
+    "block.ir.rubber_wood":  "Древесина гевеи",
+    "block.ir.rubber_fence_gate":  "Калитка из гевеи"
+}
