@@ -1,0 +1,25 @@
+package com.okoro4ok.ir.registry;
+
+import com.okoro4ok.ir.IndustrialReNew;
+import com.okoro4ok.ir.world.level.block.entity.PlacerBlockEntity;
+import net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityTypeBuilder;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+
+/**
+ * Registers block entity types for Industrial ReNew.
+ */
+public final class ModBlockEntities {
+	public static final BlockEntityType<PlacerBlockEntity> PLACER = Registry.register(
+		BuiltInRegistries.BLOCK_ENTITY_TYPE,
+		IndustrialReNew.id("placer"),
+		FabricBlockEntityTypeBuilder.create(PlacerBlockEntity::new, ModBlocks.PLACER).build()
+	);
+
+	private ModBlockEntities() {
+	}
+
+	public static void initialize() {
+	}
+}

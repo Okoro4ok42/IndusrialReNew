@@ -51,6 +51,10 @@ public final class ModItems {
 		new Item.Properties().cookingFuel(ContextIntProviders.COOKING_TIME_BOATS).stacksTo(1)
 	);
 
+	public static final Item SIMPLE_MANIPULATOR = registerItem("simple_manipulator", Item::new, new Item.Properties());
+	public static final Item PLACER = registerBlock("placer", ModBlocks.PLACER, new Item.Properties());
+	public static final Item BREAKER = registerBlock("breaker", ModBlocks.BREAKER, new Item.Properties());
+
 	public static final CreativeModeTab INDUSTRIAL_RENEW_TAB = Registry.register(
 		BuiltInRegistries.CREATIVE_MODE_TAB,
 		IndustrialReNew.id("main"),
@@ -76,6 +80,9 @@ public final class ModItems {
 				output.accept(RUBBER_PRESSURE_PLATE);
 				output.accept(RUBBER_BUTTON);
 				output.accept(RUBBER_BOAT);
+				output.accept(SIMPLE_MANIPULATOR);
+				output.accept(PLACER);
+				output.accept(BREAKER);
 			})
 			.build()
 	);
@@ -143,7 +150,13 @@ public final class ModItems {
 			output.accept(RUBBER_DOOR);
 			output.accept(RUBBER_FENCE_GATE);
 			output.accept(RUBBER_TRAPDOOR);
+			output.accept(PLACER);
+			output.accept(BREAKER);
 		});
+
+		CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.INGREDIENTS).register(output ->
+			output.accept(SIMPLE_MANIPULATOR)
+		);
 
 		CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.TOOLS_AND_UTILITIES).register(output ->
 			output.insertAfter(Items.PALE_OAK_CHEST_BOAT, RUBBER_BOAT)

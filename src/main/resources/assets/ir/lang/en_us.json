@@ -19,5 +19,9 @@
     "item.ir.rubber_boat":  "Rubber Boat",
     "block.ir.rubber_log":  "Rubber Log",
     "block.ir.rubber_wood":  "Rubber Wood",
-    "block.ir.rubber_fence_gate":  "Rubber Fence Gate"
+    "block.ir.rubber_fence_gate":  "Rubber Fence Gate",
+    "block.ir.placer":  "Placer",
+    "block.ir.breaker":  "Breaker",
+    "item.ir.simple_manipulator":  "Simple Manipulator",
+    "container.ir.placer":  "Placer"
 }

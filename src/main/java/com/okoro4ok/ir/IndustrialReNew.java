@@ -1,5 +1,6 @@
 package com.okoro4ok.ir;
 
+import com.okoro4ok.ir.registry.ModBlockEntities;
 import com.okoro4ok.ir.registry.ModBlocks;
 import com.okoro4ok.ir.registry.ModEntities;
 import com.okoro4ok.ir.registry.ModItems;
@@ -19,6 +20,7 @@ public class IndustrialReNew implements ModInitializer {
 		ModParticles.initialize();
 		ModWorldgen.initialize();
 		ModBlocks.initialize();
+		ModBlockEntities.initialize();
 		ModEntities.initialize();
 		ModItems.initialize();
 		LOGGER.info("Initializing Industrial ReNew ({})", MOD_ID);

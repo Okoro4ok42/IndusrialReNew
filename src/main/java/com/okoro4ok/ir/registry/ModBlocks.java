@@ -1,6 +1,8 @@
 package com.okoro4ok.ir.registry;
 
 import com.okoro4ok.ir.IndustrialReNew;
+import com.okoro4ok.ir.world.level.block.BreakerBlock;
+import com.okoro4ok.ir.world.level.block.PlacerBlock;
 import com.okoro4ok.ir.world.level.block.RubberLeafCarpetBlock;
 import com.okoro4ok.ir.world.level.block.RubberSapLogBlock;
 import java.util.function.Function;
@@ -216,6 +218,26 @@ public final class ModBlocks {
 			.noCollision()
 			.sound(SoundType.LEAF_LITTER)
 			.pushReaction(PushReaction.POPPED)
+	);
+
+	public static final Block PLACER = register(
+		"placer",
+		PlacerBlock::new,
+		BlockBehaviour.Properties.of()
+			.mapColor(MapColor.STONE)
+			.instrument(NoteBlockInstrument.BASEDRUM)
+			.requiresCorrectToolForDrops()
+			.strength(3.5F)
+	);
+
+	public static final Block BREAKER = register(
+		"breaker",
+		BreakerBlock::new,
+		BlockBehaviour.Properties.of()
+			.mapColor(MapColor.STONE)
+			.instrument(NoteBlockInstrument.BASEDRUM)
+			.requiresCorrectToolForDrops()
+			.strength(3.5F)
 	);
 
 	private ModBlocks() {
