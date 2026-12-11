@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:weighted_random_selector",
+  "features": [
+    {
+      "weight": 1,
+      "data": {
+        "feature": "ir:rubber_tree",
+        "placement": [
+          {
+            "type": "minecraft:block_predicate_filter",
+            "predicate": {
+              "type": "minecraft:would_survive",
+              "state": "ir:rubber_sapling"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

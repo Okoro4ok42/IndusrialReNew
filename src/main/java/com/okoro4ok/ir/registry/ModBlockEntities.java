@@ -6,6 +6,7 @@ import net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityT
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.entity.BlockEntityTypes;
 
 /**
  * Registers block entity types for Industrial ReNew.
@@ -21,5 +22,9 @@ public final class ModBlockEntities {
 	}
 
 	public static void initialize() {
+		BlockEntityTypes.SIGN.addValidBlock(ModBlocks.RUBBER_SIGN);
+		BlockEntityTypes.SIGN.addValidBlock(ModBlocks.RUBBER_WALL_SIGN);
+		BlockEntityTypes.HANGING_SIGN.addValidBlock(ModBlocks.RUBBER_HANGING_SIGN);
+		BlockEntityTypes.HANGING_SIGN.addValidBlock(ModBlocks.RUBBER_WALL_HANGING_SIGN);
 	}
 }

@@ -2,10 +2,15 @@ package com.okoro4ok.ir.registry;
 
 import com.okoro4ok.ir.IndustrialReNew;
 import com.okoro4ok.ir.world.level.block.BreakerBlock;
+import com.okoro4ok.ir.world.level.block.PipeBlock;
 import com.okoro4ok.ir.world.level.block.PlacerBlock;
 import com.okoro4ok.ir.world.level.block.RubberLeafCarpetBlock;
+import com.okoro4ok.ir.world.level.block.RubberLeavesBlock;
 import com.okoro4ok.ir.world.level.block.RubberSapLogBlock;
+import com.okoro4ok.ir.world.level.block.SpigotBlock;
 import java.util.function.Function;
+import java.util.function.Supplier;
+import org.jspecify.annotations.Nullable;
 import net.fabricmc.fabric.api.item.v1.BlockTransformerEvents;
 import net.fabricmc.fabric.api.object.builder.v1.block.type.BlockSetTypeBuilder;
 import net.fabricmc.fabric.api.object.builder.v1.block.type.WoodTypeBuilder;
@@ -20,6 +25,7 @@ import net.minecraft.world.item.component.BlockTransformers;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.ButtonBlock;
+import net.minecraft.world.level.block.CeilingHangingSignBlock;
 import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.FenceBlock;
 import net.minecraft.world.level.block.FenceGateBlock;
@@ -30,8 +36,11 @@ import net.minecraft.world.level.block.SaplingBlock;
 import net.minecraft.world.level.block.SlabBlock;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.StairBlock;
+import net.minecraft.world.level.block.StandingSignBlock;
 import net.minecraft.world.level.block.TrapDoorBlock;
 import net.minecraft.world.level.block.UntintedParticleLeavesBlock;
+import net.minecraft.world.level.block.WallHangingSignBlock;
+import net.minecraft.world.level.block.WallSignBlock;
 import net.minecraft.world.level.block.sounds.AmbientLeavesBlockSoundPlayer;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.properties.BlockSetType;
@@ -187,7 +196,7 @@ public final class ModBlocks {
 
 	public static final Block RUBBER_LEAVES = register(
 		"rubber_leaves",
-		properties -> new UntintedParticleLeavesBlock(0.02F, ModParticles.RUBBER_LEAVES, AmbientLeavesBlockSoundPlayer.noAmbientSound(), properties),
+		properties -> new RubberLeavesBlock(0.02F, ModParticles.RUBBER_LEAVES, AmbientLeavesBlockSoundPlayer.noAmbientSound(), properties),
 		Blocks.leavesProperties(SoundType.GRASS)
 	);
 
@@ -209,16 +218,7 @@ public final class ModBlocks {
 		Blocks.flowerPotProperties()
 	);
 
-	public static final Block RUBBER_LEAF_CARPET = register(
-		"rubber_leaf_carpet",
-		RubberLeafCarpetBlock::new,
-		BlockBehaviour.Properties.of()
-			.mapColor(MapColor.PLANT)
-			.replaceable()
-			.noCollision()
-			.sound(SoundType.LEAF_LITTER)
-			.pushReaction(PushReaction.POPPED)
-	);
+	public static final Block RUBBER_LEAF_CARPET = registerLeafCarpet("rubber_leaf_carpet", MapColor.PLANT, () -> ModBlocks.WILTED_RUBBER_LEAF_CARPET);
 
 	public static final Block PLACER = register(
 		"placer",
@@ -240,7 +240,195 @@ public final class ModBlocks {
 			.strength(3.5F)
 	);
 
+	public static final Block SILICONE_BLOCK = register(
+		"silicone_block",
+		Block::new,
+		BlockBehaviour.Properties.of()
+			.mapColor(MapColor.COLOR_GRAY)
+			.instabreak()
+			.speedFactor(0.4F)
+			.jumpFactor(0.5F)
+			.sound(SoundType.HONEY_BLOCK)
+	);
+
+	public static final Block RUBBER_SIGN = register(
+		"rubber_sign",
+		properties -> new StandingSignBlock(RUBBER_WOOD_TYPE, properties),
+		BlockBehaviour.Properties.of()
+			.mapColor(MapColor.WOOD)
+			.forceSolidOn()
+			.instrument(NoteBlockInstrument.BASS)
+			.noCollision()
+			.strength(1.0F)
+			.ignitedByLava()
+	);
+
+	public static final Block RUBBER_WALL_SIGN = register(
+		"rubber_wall_sign",
+		properties -> new WallSignBlock(RUBBER_WOOD_TYPE, properties),
+		BlockBehaviour.Properties.of()
+			.overrideLootTable(RUBBER_SIGN.getLootTable())
+			.overrideDescription(RUBBER_SIGN.getDescriptionId())
+			.mapColor(MapColor.WOOD)
+			.forceSolidOn()
+			.instrument(NoteBlockInstrument.BASS)
+			.noCollision()
+			.strength(1.0F)
+			.ignitedByLava()
+	);
+
+	public static final Block RUBBER_HANGING_SIGN = register(
+		"rubber_hanging_sign",
+		properties -> new CeilingHangingSignBlock(RUBBER_WOOD_TYPE, properties),
+		BlockBehaviour.Properties.of()
+			.mapColor(MapColor.WOOD)
+			.forceSolidOn()
+			.instrument(NoteBlockInstrument.BASS)
+			.noCollision()
+			.strength(1.0F)
+			.ignitedByLava()
+	);
+
+	public static final Block RUBBER_WALL_HANGING_SIGN = register(
+		"rubber_wall_hanging_sign",
+		properties -> new WallHangingSignBlock(RUBBER_WOOD_TYPE, properties),
+		BlockBehaviour.Properties.of()
+			.overrideLootTable(RUBBER_HANGING_SIGN.getLootTable())
+			.overrideDescription(RUBBER_HANGING_SIGN.getDescriptionId())
+			.mapColor(MapColor.WOOD)
+			.forceSolidOn()
+			.instrument(NoteBlockInstrument.BASS)
+			.noCollision()
+			.strength(1.0F)
+			.ignitedByLava()
+	);
+
+	public static final Block WILTED_RUBBER_LEAF_CARPET = registerLeafCarpet("wilted_rubber_leaf_carpet", MapColor.COLOR_GREEN, () -> ModBlocks.YELLOWED_RUBBER_LEAF_CARPET);
+	public static final Block YELLOWED_RUBBER_LEAF_CARPET = registerLeafCarpet("yellowed_rubber_leaf_carpet", MapColor.COLOR_YELLOW, () -> ModBlocks.DRIED_RUBBER_LEAF_CARPET);
+	public static final Block DRIED_RUBBER_LEAF_CARPET = registerLeafCarpet("dried_rubber_leaf_carpet", MapColor.COLOR_BROWN, () -> ModBlocks.SILVER_RUBBER_LEAF_CARPET);
+	public static final Block SILVER_RUBBER_LEAF_CARPET = registerLeafCarpet("silver_rubber_leaf_carpet", MapColor.COLOR_LIGHT_GRAY, null);
+
+	public static final Block BRASS_BLOCK = registerMetalBlock("brass_block", MapColor.GOLD);
+	public static final Block BRONZE_BLOCK = registerMetalBlock("bronze_block", MapColor.TERRACOTTA_ORANGE);
+	public static final Block BRONZE_DUST_BLOCK = registerDustBlock("bronze_dust_block", MapColor.TERRACOTTA_ORANGE);
+
+	public static final Block SILVER_ORE = registerOreBlock("silver_ore", MapColor.STONE, 3.0F, SoundType.STONE);
+	public static final Block DEEPSLATE_SILVER_ORE = registerOreBlock("deepslate_silver_ore", MapColor.DEEPSLATE, 4.5F, SoundType.DEEPSLATE);
+	public static final Block NETHER_SILVER_ORE = registerOreBlock("nether_silver_ore", MapColor.NETHER, 3.0F, SoundType.NETHER_ORE);
+	public static final Block RAW_SILVER_BLOCK = register(
+		"raw_silver_block",
+		Block::new,
+		BlockBehaviour.Properties.of()
+			.mapColor(MapColor.METAL)
+			.instrument(NoteBlockInstrument.BASEDRUM)
+			.requiresCorrectToolForDrops()
+			.strength(5.0F, 6.0F)
+	);
+	public static final Block SILVER_BLOCK = registerMetalBlock("silver_block", MapColor.METAL);
+	public static final Block SILVER_DUST_BLOCK = registerDustBlock("silver_dust_block", MapColor.COLOR_LIGHT_GRAY);
+
+	public static final Block TIN_ORE = registerOreBlock("tin_ore", MapColor.STONE, 3.0F, SoundType.STONE);
+	public static final Block DEEPSLATE_TIN_ORE = registerOreBlock("deepslate_tin_ore", MapColor.DEEPSLATE, 4.5F, SoundType.DEEPSLATE);
+	public static final Block TIN_BLOCK = registerMetalBlock("tin_block", MapColor.COLOR_LIGHT_GRAY);
+	public static final Block TIN_DUST_BLOCK = registerDustBlock("tin_dust_block", MapColor.COLOR_LIGHT_GRAY);
+
+	public static final Block COPPER_PIPE = register(
+		"copper_pipe",
+		PipeBlock::new,
+		BlockBehaviour.Properties.of()
+			.mapColor(MapColor.COLOR_ORANGE)
+			.requiresCorrectToolForDrops()
+			.strength(2.5F, 4.0F)
+			.sound(SoundType.COPPER)
+			.noOcclusion()
+	);
+	public static final Block BRASS_PIPE = register(
+		"brass_pipe",
+		PipeBlock::new,
+		BlockBehaviour.Properties.of()
+			.mapColor(MapColor.GOLD)
+			.requiresCorrectToolForDrops()
+			.strength(3.0F, 5.0F)
+			.sound(SoundType.METAL)
+			.noOcclusion()
+	);
+	public static final Block COPPER_SPIGOT = register(
+		"copper_spigot",
+		SpigotBlock::new,
+		BlockBehaviour.Properties.of()
+			.mapColor(MapColor.COLOR_ORANGE)
+			.requiresCorrectToolForDrops()
+			.strength(2.5F, 4.0F)
+			.sound(SoundType.COPPER)
+			.noOcclusion()
+	);
+	public static final Block BRASS_SPIGOT = register(
+		"brass_spigot",
+		SpigotBlock::new,
+		BlockBehaviour.Properties.of()
+			.mapColor(MapColor.GOLD)
+			.requiresCorrectToolForDrops()
+			.strength(3.0F, 5.0F)
+			.sound(SoundType.METAL)
+			.noOcclusion()
+	);
+
 	private ModBlocks() {
+	}
+
+	private static Block registerLeafCarpet(final String name, final MapColor mapColor, final @Nullable Supplier<Block> nextAgingBlock) {
+		BlockBehaviour.Properties properties = BlockBehaviour.Properties.of()
+			.mapColor(mapColor)
+			.replaceable()
+			.noCollision()
+			.sound(SoundType.LEAF_LITTER)
+			.pushReaction(PushReaction.POPPED);
+		if (nextAgingBlock != null) {
+			properties = properties.randomTicks();
+		}
+		return register(
+			name,
+			props -> new RubberLeafCarpetBlock(props, nextAgingBlock),
+			properties
+		);
+	}
+
+	private static Block registerMetalBlock(final String name, final MapColor mapColor) {
+		return register(
+			name,
+			Block::new,
+			BlockBehaviour.Properties.of()
+				.mapColor(mapColor)
+				.instrument(NoteBlockInstrument.IRON_XYLOPHONE)
+				.requiresCorrectToolForDrops()
+				.strength(5.0F, 6.0F)
+				.sound(SoundType.METAL)
+		);
+	}
+
+	private static Block registerOreBlock(final String name, final MapColor mapColor, final float destroyTime, final SoundType sound) {
+		return register(
+			name,
+			Block::new,
+			BlockBehaviour.Properties.of()
+				.mapColor(mapColor)
+				.instrument(NoteBlockInstrument.BASEDRUM)
+				.requiresCorrectToolForDrops()
+				.strength(destroyTime, 3.0F)
+				.sound(sound)
+		);
+	}
+
+	private static Block registerDustBlock(final String name, final MapColor mapColor) {
+		return register(
+			name,
+			Block::new,
+			BlockBehaviour.Properties.of()
+				.mapColor(mapColor)
+				.instrument(NoteBlockInstrument.SNARE)
+				.strength(0.5F)
+				.sound(SoundType.SAND)
+		);
 	}
 
 	private static Block register(

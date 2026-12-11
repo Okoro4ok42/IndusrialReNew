@@ -1,7 +1,10 @@
 package com.okoro4ok.ir.world.level.block;
 
+import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.LevelReader;
@@ -17,19 +20,41 @@ import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
+import org.jspecify.annotations.Nullable;
 
 /**
- * 5-stage fallen rubber leaf carpet with directional placement and stacking up to stage 5.
+ * 4-stage fallen rubber leaf carpet with directional placement, stacking up to stage 4,
+ * and gradual aging over random ticks (green -> wilted -> yellowed -> dried -> silver).
  */
 public class RubberLeafCarpetBlock extends VegetationBlock {
-	public static final int MAX_STAGE = 5;
+	public static final int MAX_STAGE = 4;
+	private static final int AGE_CHANCE_DENOMINATOR = 12;
 	public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
 	public static final IntegerProperty STAGE = IntegerProperty.create("stage", 1, MAX_STAGE);
 	private static final VoxelShape SHAPE = Block.box(0.0, 0.0, 0.0, 16.0, 1.0, 16.0);
 
-	public RubberLeafCarpetBlock(final BlockBehaviour.Properties properties) {
+	private final @Nullable Supplier<Block> nextAgingBlock;
+
+	public RubberLeafCarpetBlock(final BlockBehaviour.Properties properties, final @Nullable Supplier<Block> nextAgingBlock) {
 		super(properties);
+		this.nextAgingBlock = nextAgingBlock;
 		this.registerDefaultState(this.stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(STAGE, 1));
+	}
+
+	@Override
+	protected boolean isRandomlyTicking(final BlockState state) {
+		return this.nextAgingBlock != null;
+	}
+
+	@Override
+	protected void randomTick(final BlockState state, final ServerLevel level, final BlockPos pos, final RandomSource random) {
+		if (this.nextAgingBlock != null && random.nextInt(AGE_CHANCE_DENOMINATOR) == 0) {
+			Block next = this.nextAgingBlock.get();
+			BlockState agedState = next.defaultBlockState()
+				.setValue(FACING, state.getValue(FACING))
+				.setValue(STAGE, state.getValue(STAGE));
+			level.setBlock(pos, agedState, Block.UPDATE_ALL);
+		}
 	}
 
 	@Override

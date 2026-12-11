@@ -1,0 +1,30 @@
+{
+  "replace": false,
+  "values": [
+    "ir:apple_hat",
+    "ir:apple_with_arrow_hat",
+    "ir:arrow_hat",
+    "ir:beekeeper_mask",
+    "ir:chef_toque",
+    "ir:cowboy_hat",
+    "ir:crown",
+    "ir:blue_crown",
+    "ir:cyan_crown",
+    "ir:green_crown",
+    "ir:orange_crown",
+    "ir:purple_crown",
+    "ir:silver_crown",
+    "ir:fire_hat",
+    "ir:frog_hat",
+    "ir:headphones",
+    "ir:kabuto_helmet",
+    "ir:propeller_hat",
+    "ir:reindeer_antlers",
+    "ir:safety_helmet",
+    "ir:somie",
+    "ir:soul_fire_hat",
+    "ir:tall_top_hat",
+    "ir:top_hat",
+    "ir:ushanka"
+  ]
+}

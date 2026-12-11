@@ -1,75 +1,22 @@
 {
-    "pools":  [
-                  {
-                      "entries":  [
-                                      {
-                                          "name":  "ir:rubber_leaf_carpet",
-                                          "modifier":  [
-                                                           {
-                                                               "count":  1,
-                                                               "condition":  {
-                                                                                 "blocks":  "ir:rubber_leaf_carpet",
-                                                                                 "type":  "minecraft:match_block",
-                                                                                 "state":  {
-                                                                                               "stage":  "1"
-                                                                                           }
-                                                                             },
-                                                               "type":  "minecraft:set_count"
-                                                           },
-                                                           {
-                                                               "count":  2,
-                                                               "condition":  {
-                                                                                 "blocks":  "ir:rubber_leaf_carpet",
-                                                                                 "type":  "minecraft:match_block",
-                                                                                 "state":  {
-                                                                                               "stage":  "2"
-                                                                                           }
-                                                                             },
-                                                               "type":  "minecraft:set_count"
-                                                           },
-                                                           {
-                                                               "count":  3,
-                                                               "condition":  {
-                                                                                 "blocks":  "ir:rubber_leaf_carpet",
-                                                                                 "type":  "minecraft:match_block",
-                                                                                 "state":  {
-                                                                                               "stage":  "3"
-                                                                                           }
-                                                                             },
-                                                               "type":  "minecraft:set_count"
-                                                           },
-                                                           {
-                                                               "count":  4,
-                                                               "condition":  {
-                                                                                 "blocks":  "ir:rubber_leaf_carpet",
-                                                                                 "type":  "minecraft:match_block",
-                                                                                 "state":  {
-                                                                                               "stage":  "4"
-                                                                                           }
-                                                                             },
-                                                               "type":  "minecraft:set_count"
-                                                           },
-                                                           {
-                                                               "count":  5,
-                                                               "condition":  {
-                                                                                 "blocks":  "ir:rubber_leaf_carpet",
-                                                                                 "type":  "minecraft:match_block",
-                                                                                 "state":  {
-                                                                                               "stage":  "5"
-                                                                                           }
-                                                                             },
-                                                               "type":  "minecraft:set_count"
-                                                           },
-                                                           {
-                                                               "type":  "minecraft:explosion_decay"
-                                                           }
-                                                       ],
-                                          "type":  "minecraft:item"
-                                      }
-                                  ],
-                      "rolls":  1
-                  }
-              ],
-    "type":  "minecraft:block",
-    "random_sequence":  "ir:blocks/rubber_leaf_carpet"
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "ir:rubber_leaf_carpet",
+          "modifier": [
+            { "type": "minecraft:set_count", "count": 1, "condition": { "type": "minecraft:match_block", "blocks": "ir:rubber_leaf_carpet", "state": { "stage": "1" } } },
+            { "type": "minecraft:set_count", "count": 2, "condition": { "type": "minecraft:match_block", "blocks": "ir:rubber_leaf_carpet", "state": { "stage": "2" } } },
+            { "type": "minecraft:set_count", "count": 3, "condition": { "type": "minecraft:match_block", "blocks": "ir:rubber_leaf_carpet", "state": { "stage": "3" } } },
+            { "type": "minecraft:set_count", "count": 4, "condition": { "type": "minecraft:match_block", "blocks": "ir:rubber_leaf_carpet", "state": { "stage": "4" } } },
+            { "type": "minecraft:explosion_decay" }
+          ]
+        }
+      ]
+    }
+  ],
+  "random_sequence": "ir:blocks/rubber_leaf_carpet"
 }

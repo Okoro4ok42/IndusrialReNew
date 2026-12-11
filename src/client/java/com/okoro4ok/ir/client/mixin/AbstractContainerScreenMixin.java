@@ -1,0 +1,136 @@
+package com.okoro4ok.ir.client.mixin;
+
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import com.okoro4ok.ir.client.inventory.ExpandableInventoryController;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.inventory.Slot;
+import org.jspecify.annotations.Nullable;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+
+@Mixin(AbstractContainerScreen.class)
+public abstract class AbstractContainerScreenMixin {
+	@Shadow
+	protected int leftPos;
+
+	@Shadow
+	protected int topPos;
+
+	@Shadow
+	protected @Nullable Slot hoveredSlot;
+
+	// Why: Slot.x is final in vanilla; offset crafting grid slot rendering X during inventory expansion without reflection.
+	// Fallback: none in Fabric API; keep isolated in this thin client Mixin.
+	@ModifyExpressionValue(
+		method = "extractSlot",
+		at = @At(value = "FIELD", target = "Lnet/minecraft/world/inventory/Slot;x:I")
+	)
+	private int ir$offsetCraftingSlotRenderX(
+		final int original,
+		final GuiGraphicsExtractor graphics,
+		final Slot slot,
+		final int mouseX,
+		final int mouseY
+	) {
+		return original + ExpandableInventoryController.getSlotOffsetX((AbstractContainerScreen<?>) (Object) this, slot);
+	}
+
+	// Why: Hide vanilla offhand empty-shield icon on InventoryScreen because our custom inventory texture draws the hand icon.
+	// Fallback: none in Fabric API; keep isolated in this thin client Mixin.
+	@ModifyExpressionValue(
+		method = "extractSlot",
+		at = @At(value = "INVOKE", target = "Lnet/minecraft/world/inventory/Slot;getNoItemIcon()Lnet/minecraft/resources/Identifier;")
+	)
+	private @Nullable Identifier ir$hideVanillaOffhandIcon(
+		final @Nullable Identifier original,
+		final GuiGraphicsExtractor graphics,
+		final Slot slot,
+		final int mouseX,
+		final int mouseY
+	) {
+		return ExpandableInventoryController.filterNoItemIcon((AbstractContainerScreen<?>) (Object) this, slot, original);
+	}
+
+	// Why: Keep back slot highlight aligned with the shifted crafting slots.
+	// Fallback: none in Fabric API.
+	@ModifyExpressionValue(
+		method = "extractSlotHighlightBack",
+		at = @At(value = "FIELD", target = "Lnet/minecraft/world/inventory/Slot;x:I")
+	)
+	private int ir$offsetCraftingSlotHighlightBackX(final int original) {
+		return original + ExpandableInventoryController.getSlotOffsetX((AbstractContainerScreen<?>) (Object) this, this.hoveredSlot);
+	}
+
+	// Why: Keep front slot highlight aligned with the shifted crafting slots.
+	// Fallback: none in Fabric API.
+	@ModifyExpressionValue(
+		method = "extractSlotHighlightFront",
+		at = @At(value = "FIELD", target = "Lnet/minecraft/world/inventory/Slot;x:I")
+	)
+	private int ir$offsetCraftingSlotHighlightFrontX(final int original) {
+		return original + ExpandableInventoryController.getSlotOffsetX((AbstractContainerScreen<?>) (Object) this, this.hoveredSlot);
+	}
+
+	// Why: Keep mouse hover and click hit-testing aligned with the shifted crafting slots.
+	// Fallback: none in Fabric API.
+	@ModifyExpressionValue(
+		method = "isHovering(Lnet/minecraft/world/inventory/Slot;DD)Z",
+		at = @At(value = "FIELD", target = "Lnet/minecraft/world/inventory/Slot;x:I")
+	)
+	private int ir$offsetCraftingSlotHoverX(final int original, final Slot slot, final double xm, final double ym) {
+		return original + ExpandableInventoryController.getSlotOffsetX((AbstractContainerScreen<?>) (Object) this, slot);
+	}
+
+	// Why: Prevent the hat/mask slot behind the 7x7 mode-switch dot from highlighting when hovering the dot itself.
+	// Fallback: none in Fabric API.
+	@Inject(method = "isHovering(Lnet/minecraft/world/inventory/Slot;DD)Z", at = @At("HEAD"), cancellable = true)
+	private void ir$suppressSlotHoverUnderModeDot(
+		final Slot slot,
+		final double xm,
+		final double ym,
+		final CallbackInfoReturnable<Boolean> cir
+	) {
+		if ((Object) this instanceof InventoryScreen
+			&& ExpandableInventoryController.isHoveringModeDot(this.leftPos, this.topPos, xm, ym)) {
+			cir.setReturnValue(false);
+		}
+	}
+
+	// Why: Draw the 7x7 mode-switch dot buttons above slots (so equipped items in the corner do not cover them)
+	// and below the dragged cursor item and tooltips.
+	// Fallback: replace with custom Screen widgets if all extra slots become widgets.
+	@Inject(method = "extractContents", at = @At("TAIL"))
+	private void ir$renderModeDotsAboveSlots(
+		final GuiGraphicsExtractor graphics,
+		final int mouseX,
+		final int mouseY,
+		final float partialTick,
+		final CallbackInfo ci
+	) {
+		if ((Object) this instanceof InventoryScreen) {
+			ExpandableInventoryController.renderForegroundButtons(graphics, this.leftPos, this.topPos, mouseX, mouseY);
+		}
+	}
+
+	// Why: Capture mouse clicks on the +/- and mode-switch dot buttons before slot click handling runs.
+	// Fallback: replace with custom Screen widgets if all extra slots become server-backed widgets.
+	@Inject(method = "mouseClicked", at = @At("HEAD"), cancellable = true)
+	private void ir$handleExpandableMouseClicked(
+		final MouseButtonEvent event,
+		final boolean doubleClick,
+		final CallbackInfoReturnable<Boolean> cir
+	) {
+		if ((Object) this instanceof InventoryScreen
+			&& ExpandableInventoryController.mouseClicked(this.leftPos, this.topPos, event.x(), event.y(), event.button())) {
+			cir.setReturnValue(true);
+		}
+	}
+}
