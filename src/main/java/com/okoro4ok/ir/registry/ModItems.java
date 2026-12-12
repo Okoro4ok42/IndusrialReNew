@@ -120,6 +120,8 @@ public final class ModItems {
 	public static final Item BRASS_PIPE = registerBlock("brass_pipe", ModBlocks.BRASS_PIPE, new Item.Properties());
 	public static final Item COPPER_SPIGOT = registerBlock("copper_spigot", ModBlocks.COPPER_SPIGOT, new Item.Properties());
 	public static final Item BRASS_SPIGOT = registerBlock("brass_spigot", ModBlocks.BRASS_SPIGOT, new Item.Properties());
+	public static final Item CRUCIBLE = registerBlock("crucible", ModBlocks.CRUCIBLE, new Item.Properties());
+	public static final Item SEWING_TABLE = registerBlock("sewing_table", ModBlocks.SEWING_TABLE, new Item.Properties());
 
 	public static final Item APPLE_HAT = registerHat("apple_hat");
 	public static final Item APPLE_WITH_ARROW_HAT = registerHat("apple_with_arrow_hat");
@@ -253,6 +255,8 @@ public final class ModItems {
 				output.accept(BRASS_PIPE);
 				output.accept(COPPER_SPIGOT);
 				output.accept(BRASS_SPIGOT);
+				output.accept(CRUCIBLE);
+				output.accept(SEWING_TABLE);
 				ALL_HATS.forEach(output::accept);
 			})
 			.build()
@@ -329,6 +333,8 @@ public final class ModItems {
 			output.accept(BRASS_PIPE);
 			output.accept(COPPER_SPIGOT);
 			output.accept(BRASS_SPIGOT);
+			output.accept(CRUCIBLE);
+			output.accept(SEWING_TABLE);
 		});
 
 		CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.NATURAL_BLOCKS).register(output -> {

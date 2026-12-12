@@ -27,20 +27,34 @@ public abstract class AbstractContainerScreenMixin {
 	@Shadow
 	protected @Nullable Slot hoveredSlot;
 
-	// Why: Slot.x is final in vanilla; offset crafting grid slot rendering X during inventory expansion without reflection.
+	// Why: Slot.x/y are final in vanilla; position shifted crafting slots (Survival) and docked cosmetic slots (Creative) without reflection.
 	// Fallback: none in Fabric API; keep isolated in this thin client Mixin.
 	@ModifyExpressionValue(
 		method = "extractSlot",
 		at = @At(value = "FIELD", target = "Lnet/minecraft/world/inventory/Slot;x:I")
 	)
-	private int ir$offsetCraftingSlotRenderX(
+	private int ir$adjustSlotRenderX(
 		final int original,
 		final GuiGraphicsExtractor graphics,
 		final Slot slot,
 		final int mouseX,
 		final int mouseY
 	) {
-		return original + ExpandableInventoryController.getSlotOffsetX((AbstractContainerScreen<?>) (Object) this, slot);
+		return ExpandableInventoryController.adjustSlotX((AbstractContainerScreen<?>) (Object) this, slot, original);
+	}
+
+	@ModifyExpressionValue(
+		method = "extractSlot",
+		at = @At(value = "FIELD", target = "Lnet/minecraft/world/inventory/Slot;y:I")
+	)
+	private int ir$adjustSlotRenderY(
+		final int original,
+		final GuiGraphicsExtractor graphics,
+		final Slot slot,
+		final int mouseX,
+		final int mouseY
+	) {
+		return ExpandableInventoryController.adjustSlotY((AbstractContainerScreen<?>) (Object) this, slot, original);
 	}
 
 	// Why: Hide vanilla offhand empty-shield icon on InventoryScreen because our custom inventory texture draws the hand icon.
@@ -59,34 +73,58 @@ public abstract class AbstractContainerScreenMixin {
 		return ExpandableInventoryController.filterNoItemIcon((AbstractContainerScreen<?>) (Object) this, slot, original);
 	}
 
-	// Why: Keep back slot highlight aligned with the shifted crafting slots.
+	// Why: Keep back slot highlight aligned with shifted/docked slots.
 	// Fallback: none in Fabric API.
 	@ModifyExpressionValue(
 		method = "extractSlotHighlightBack",
 		at = @At(value = "FIELD", target = "Lnet/minecraft/world/inventory/Slot;x:I")
 	)
-	private int ir$offsetCraftingSlotHighlightBackX(final int original) {
-		return original + ExpandableInventoryController.getSlotOffsetX((AbstractContainerScreen<?>) (Object) this, this.hoveredSlot);
+	private int ir$adjustSlotHighlightBackX(final int original) {
+		return ExpandableInventoryController.adjustSlotX((AbstractContainerScreen<?>) (Object) this, this.hoveredSlot, original);
 	}
 
-	// Why: Keep front slot highlight aligned with the shifted crafting slots.
+	@ModifyExpressionValue(
+		method = "extractSlotHighlightBack",
+		at = @At(value = "FIELD", target = "Lnet/minecraft/world/inventory/Slot;y:I")
+	)
+	private int ir$adjustSlotHighlightBackY(final int original) {
+		return ExpandableInventoryController.adjustSlotY((AbstractContainerScreen<?>) (Object) this, this.hoveredSlot, original);
+	}
+
+	// Why: Keep front slot highlight aligned with shifted/docked slots.
 	// Fallback: none in Fabric API.
 	@ModifyExpressionValue(
 		method = "extractSlotHighlightFront",
 		at = @At(value = "FIELD", target = "Lnet/minecraft/world/inventory/Slot;x:I")
 	)
-	private int ir$offsetCraftingSlotHighlightFrontX(final int original) {
-		return original + ExpandableInventoryController.getSlotOffsetX((AbstractContainerScreen<?>) (Object) this, this.hoveredSlot);
+	private int ir$adjustSlotHighlightFrontX(final int original) {
+		return ExpandableInventoryController.adjustSlotX((AbstractContainerScreen<?>) (Object) this, this.hoveredSlot, original);
 	}
 
-	// Why: Keep mouse hover and click hit-testing aligned with the shifted crafting slots.
+	@ModifyExpressionValue(
+		method = "extractSlotHighlightFront",
+		at = @At(value = "FIELD", target = "Lnet/minecraft/world/inventory/Slot;y:I")
+	)
+	private int ir$adjustSlotHighlightFrontY(final int original) {
+		return ExpandableInventoryController.adjustSlotY((AbstractContainerScreen<?>) (Object) this, this.hoveredSlot, original);
+	}
+
+	// Why: Keep mouse hover and click hit-testing aligned with shifted/docked slots.
 	// Fallback: none in Fabric API.
 	@ModifyExpressionValue(
 		method = "isHovering(Lnet/minecraft/world/inventory/Slot;DD)Z",
 		at = @At(value = "FIELD", target = "Lnet/minecraft/world/inventory/Slot;x:I")
 	)
-	private int ir$offsetCraftingSlotHoverX(final int original, final Slot slot, final double xm, final double ym) {
-		return original + ExpandableInventoryController.getSlotOffsetX((AbstractContainerScreen<?>) (Object) this, slot);
+	private int ir$adjustSlotHoverX(final int original, final Slot slot, final double xm, final double ym) {
+		return ExpandableInventoryController.adjustSlotX((AbstractContainerScreen<?>) (Object) this, slot, original);
+	}
+
+	@ModifyExpressionValue(
+		method = "isHovering(Lnet/minecraft/world/inventory/Slot;DD)Z",
+		at = @At(value = "FIELD", target = "Lnet/minecraft/world/inventory/Slot;y:I")
+	)
+	private int ir$adjustSlotHoverY(final int original, final Slot slot, final double xm, final double ym) {
+		return ExpandableInventoryController.adjustSlotY((AbstractContainerScreen<?>) (Object) this, slot, original);
 	}
 
 	// Why: Prevent the hat/mask slot behind the 7x7 mode-switch dot from highlighting when hovering the dot itself.
@@ -98,8 +136,7 @@ public abstract class AbstractContainerScreenMixin {
 		final double ym,
 		final CallbackInfoReturnable<Boolean> cir
 	) {
-		if ((Object) this instanceof InventoryScreen
-			&& ExpandableInventoryController.isHoveringModeDot(this.leftPos, this.topPos, xm, ym)) {
+		if (ExpandableInventoryController.isHoveringModeDot((AbstractContainerScreen<?>) (Object) this, this.leftPos, this.topPos, xm, ym)) {
 			cir.setReturnValue(false);
 		}
 	}
@@ -115,12 +152,10 @@ public abstract class AbstractContainerScreenMixin {
 		final float partialTick,
 		final CallbackInfo ci
 	) {
-		if ((Object) this instanceof InventoryScreen) {
-			ExpandableInventoryController.renderForegroundButtons(graphics, this.leftPos, this.topPos, mouseX, mouseY);
-		}
+		ExpandableInventoryController.renderForegroundButtons((AbstractContainerScreen<?>) (Object) this, graphics, this.leftPos, this.topPos, mouseX, mouseY);
 	}
 
-	// Why: Capture mouse clicks on the +/- and mode-switch dot buttons before slot click handling runs.
+	// Why: Capture mouse clicks on the Survival +/- and mode-switch dot buttons before slot click handling runs.
 	// Fallback: replace with custom Screen widgets if all extra slots become server-backed widgets.
 	@Inject(method = "mouseClicked", at = @At("HEAD"), cancellable = true)
 	private void ir$handleExpandableMouseClicked(

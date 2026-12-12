@@ -5,6 +5,7 @@
 	"client": [
 		"AbstractContainerScreenMixin",
 		"AvatarRendererMixin",
+		"CreativeModeInventoryScreenMixin",
 		"HangingSignEditScreenMixin",
 		"InventoryScreenMixin",
 		"SignEditScreenMixin"

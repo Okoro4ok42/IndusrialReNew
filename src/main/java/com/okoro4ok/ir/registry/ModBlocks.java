@@ -2,11 +2,13 @@ package com.okoro4ok.ir.registry;
 
 import com.okoro4ok.ir.IndustrialReNew;
 import com.okoro4ok.ir.world.level.block.BreakerBlock;
+import com.okoro4ok.ir.world.level.block.CrucibleBlock;
 import com.okoro4ok.ir.world.level.block.PipeBlock;
 import com.okoro4ok.ir.world.level.block.PlacerBlock;
 import com.okoro4ok.ir.world.level.block.RubberLeafCarpetBlock;
 import com.okoro4ok.ir.world.level.block.RubberLeavesBlock;
 import com.okoro4ok.ir.world.level.block.RubberSapLogBlock;
+import com.okoro4ok.ir.world.level.block.SewingTableBlock;
 import com.okoro4ok.ir.world.level.block.SpigotBlock;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -371,6 +373,28 @@ public final class ModBlocks {
 			.strength(3.0F, 5.0F)
 			.sound(SoundType.METAL)
 			.noOcclusion()
+	);
+	public static final Block CRUCIBLE = register(
+		"crucible",
+		CrucibleBlock::new,
+		BlockBehaviour.Properties.of()
+			.mapColor(MapColor.STONE)
+			.requiresCorrectToolForDrops()
+			.strength(2.5F, 6.0F)
+			.sound(SoundType.METAL)
+			.noOcclusion()
+			.lightLevel(state -> state.getValue(CrucibleBlock.CONTENT).lightLevel())
+	);
+	public static final Block SEWING_TABLE = register(
+		"sewing_table",
+		SewingTableBlock::new,
+		BlockBehaviour.Properties.of()
+			.mapColor(MapColor.WOOD)
+			.instrument(NoteBlockInstrument.BASS)
+			.strength(2.5F)
+			.sound(SoundType.WOOD)
+			.noOcclusion()
+			.ignitedByLava()
 	);
 
 	private ModBlocks() {

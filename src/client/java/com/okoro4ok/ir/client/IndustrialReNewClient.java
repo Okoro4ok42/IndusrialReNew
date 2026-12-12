@@ -2,15 +2,24 @@ package com.okoro4ok.ir.client;
 
 import com.okoro4ok.ir.IndustrialReNew;
 import com.okoro4ok.ir.client.cosmetic.CosmeticHeadLayer;
+import com.okoro4ok.ir.client.gui.CrucibleScreen;
 import com.okoro4ok.ir.client.hat.SomieItemModel;
 import com.okoro4ok.ir.client.inventory.ExpandableInventoryController;
 import com.okoro4ok.ir.cosmetic.CosmeticSlot;
+import com.okoro4ok.ir.registry.ModBlocks;
 import com.okoro4ok.ir.registry.ModEntities;
+import com.okoro4ok.ir.registry.ModMenus;
 import com.okoro4ok.ir.registry.ModParticles;
+import com.okoro4ok.ir.world.level.block.CrucibleBlock;
+import java.util.List;
+import java.util.Set;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.particle.v1.ParticleProviderRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.BlockColorRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.LivingEntityRenderLayerRegistrationCallback;
 import net.fabricmc.fabric.api.client.rendering.v1.ModelLayerRegistry;
+import net.minecraft.client.color.block.BlockTintSource;
+import net.minecraft.client.gui.screens.MenuScreens;
 import net.minecraft.client.model.geom.ModelLayerLocation;
 import net.minecraft.client.model.object.boat.BoatModel;
 import net.minecraft.client.particle.FallingLeavesParticle;
@@ -18,6 +27,8 @@ import net.minecraft.client.renderer.entity.BoatRenderer;
 import net.minecraft.client.renderer.entity.EntityRenderers;
 import net.minecraft.client.renderer.entity.player.AvatarRenderer;
 import net.minecraft.client.renderer.item.ItemModels;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.Property;
 
 public class IndustrialReNewClient implements ClientModInitializer {
 	public static final ModelLayerLocation RUBBER_BOAT_LAYER = new ModelLayerLocation(
@@ -36,6 +47,21 @@ public class IndustrialReNewClient implements ClientModInitializer {
 		EntityRenderers.register(ModEntities.RUBBER_BOAT, context -> new BoatRenderer(context, RUBBER_BOAT_LAYER));
 		EntityRenderers.register(ModEntities.RUBBER_CHEST_BOAT, context -> new BoatRenderer(context, RUBBER_CHEST_BOAT_LAYER));
 		ParticleProviderRegistry.getInstance().register(ModParticles.RUBBER_LEAVES, FallingLeavesParticle.PaleOakProvider::new);
+		MenuScreens.register(ModMenus.CRUCIBLE, CrucibleScreen::new);
+		BlockColorRegistry.register(
+			List.of(new BlockTintSource() {
+				@Override
+				public int color(final BlockState state) {
+					return state.getValue(CrucibleBlock.CONTENT).tintColor();
+				}
+
+				@Override
+				public Set<Property<?>> relevantProperties() {
+					return Set.of(CrucibleBlock.CONTENT);
+				}
+			}),
+			ModBlocks.CRUCIBLE
+		);
 		ItemModels.ID_MAPPER.put(IndustrialReNew.id("somie"), SomieItemModel.Unbaked.MAP_CODEC);
 		CosmeticSlot.setClientActivePredicate(ExpandableInventoryController::isCosmeticSlotActiveOnClient);
 		LivingEntityRenderLayerRegistrationCallback.EVENT.register((entityType, entityRenderer, registrationHelper, context) -> {

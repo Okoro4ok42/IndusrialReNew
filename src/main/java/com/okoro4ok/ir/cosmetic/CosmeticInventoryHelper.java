@@ -1,6 +1,7 @@
 package com.okoro4ok.ir.cosmetic;
 
 import java.util.function.Consumer;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.inventory.Slot;
@@ -24,6 +25,34 @@ public final class CosmeticInventoryHelper {
 		for (CosmeticSlotType type : CosmeticSlotType.values()) {
 			addSlot.accept(new CosmeticSlot(container, owner, type));
 		}
+	}
+
+	/**
+	 * Handles Creative-mode slot updates for our appended cosmetic slots (46..48),
+	 * which vanilla ServerGamePacketListenerImpl rejects due to its hardcoded <= 45 bound.
+	 */
+	public static boolean tryHandleCreativeSlot(final ServerPlayer player, final int slotNum, final ItemStack itemStack) {
+		if (!player.hasInfiniteMaterials()) {
+			return false;
+		}
+		if (slotNum < CosmeticSlotType.GLASSES.menuSlotIndex() || slotNum >= player.inventoryMenu.slots.size()) {
+			return false;
+		}
+		Slot slot = player.inventoryMenu.getSlot(slotNum);
+		if (!(slot instanceof CosmeticSlot cosmeticSlot)) {
+			return false;
+		}
+		if (!itemStack.isItemEnabled(player.level().enabledFeatures())) {
+			return true;
+		}
+		boolean validItem = itemStack.isEmpty()
+			|| (itemStack.getCount() <= cosmeticSlot.getMaxStackSize() && cosmeticSlot.mayPlace(itemStack));
+		if (validItem) {
+			cosmeticSlot.setByPlayer(itemStack);
+			player.inventoryMenu.setRemoteSlot(slotNum, itemStack);
+			player.inventoryMenu.broadcastChanges();
+		}
+		return true;
 	}
 
 	/**

@@ -7,9 +7,14 @@ import com.okoro4ok.ir.registry.ModBlocks;
 import com.okoro4ok.ir.registry.ModItemTags;
 import com.okoro4ok.ir.registry.ModItems;
 import com.okoro4ok.ir.registry.ModWorldgen;
+import com.okoro4ok.ir.world.inventory.CrucibleMenu;
+import com.okoro4ok.ir.world.level.block.CrucibleBlock;
+import com.okoro4ok.ir.world.level.block.CrucibleContent;
 import com.okoro4ok.ir.world.level.block.RubberLeafCarpetBlock;
 import com.okoro4ok.ir.world.level.block.RubberLeavesBlock;
 import com.okoro4ok.ir.world.level.block.RubberSapLogBlock;
+import com.okoro4ok.ir.world.level.block.SewingTableBlock;
+import com.okoro4ok.ir.world.level.block.entity.CrucibleBlockEntity;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -18,7 +23,12 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.InsideBlockEffectApplier;
+import net.minecraft.world.entity.animal.pig.Pig;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.inventory.Slot;
@@ -26,6 +36,8 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.block.Block;
@@ -303,6 +315,148 @@ public final class RubberTreeGameTest {
 			helper.fail("Expected Shift-clicking hat slot to unequip hat");
 		}
 		helper.succeed();
+	}
+
+	@GameTest(maxTicks = 10)
+	public void crucibleFillsAndEmptiesLavaBucketAndSewingTableHasTallShape(final GameTestHelper helper) {
+		BlockPos crucibleRel = new BlockPos(1, 1, 1);
+		BlockPos crucibleAbs = helper.absolutePos(crucibleRel);
+		helper.setBlock(crucibleRel, ModBlocks.CRUCIBLE.defaultBlockState().setValue(CrucibleBlock.FACING, Direction.SOUTH));
+
+		ServerLevel level = helper.getLevel();
+		BlockState emptyState = level.getBlockState(crucibleAbs);
+		if (emptyState.getValue(CrucibleBlock.CONTENT) != CrucibleContent.EMPTY || emptyState.getLightEmission() != 0) {
+			helper.fail("Expected fresh crucible to be EMPTY with light=0");
+		}
+
+		Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+		player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.LAVA_BUCKET));
+		BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(crucibleAbs), Direction.UP, crucibleAbs, false);
+		emptyState.useItemOn(player.getMainHandItem(), level, player, InteractionHand.MAIN_HAND, hit);
+
+		BlockState filledState = level.getBlockState(crucibleAbs);
+		if (filledState.getValue(CrucibleBlock.CONTENT) != CrucibleContent.LAVA || filledState.getLightEmission() != 15) {
+			helper.fail("Expected lava-filled crucible to have CONTENT=LAVA and light=15");
+		}
+		if (!player.getMainHandItem().is(Items.BUCKET)) {
+			helper.fail("Expected lava bucket to become empty bucket in survival, got " + player.getMainHandItem());
+		}
+
+		// Clean lava scoops back into a lava bucket
+		filledState.useItemOn(player.getMainHandItem(), level, player, InteractionHand.MAIN_HAND, hit);
+		BlockState emptiedState = level.getBlockState(crucibleAbs);
+		if (emptiedState.getValue(CrucibleBlock.CONTENT) != CrucibleContent.EMPTY || !player.getMainHandItem().is(Items.LAVA_BUCKET)) {
+			helper.fail("Expected empty bucket to scoop clean lava back out of crucible");
+		}
+
+		// Refill with fresh lava and test bronze smelting through all slag darkening thresholds (2, 4, 8, 16, 32)
+		emptiedState.useItemOn(player.getMainHandItem(), level, player, InteractionHand.MAIN_HAND, hit);
+		if (!(level.getBlockEntity(crucibleAbs) instanceof CrucibleBlockEntity crucibleBe)) {
+			helper.fail("Expected CrucibleBlockEntity at crucible position");
+			return;
+		}
+		var rawMenu = crucibleBe.createMenu(1, player.getInventory(), player);
+		if (!(rawMenu instanceof CrucibleMenu crucibleMenu)) {
+			helper.fail("Expected CrucibleMenu from CrucibleBlockEntity");
+			return;
+		}
+		if (crucibleMenu.getSlot(CrucibleMenu.OUTPUT_SLOT).mayPlace(new ItemStack(Items.IRON_INGOT))) {
+			helper.fail("Expected crucible output slot to reject manual item placement");
+		}
+
+		crucibleBe.setItem(0, new ItemStack(Items.COPPER_INGOT, 20));
+		crucibleBe.setItem(1, new ItemStack(ModItems.TIN_INGOT, 20));
+
+		// Run 16 bronze crafts (32 bronze ingots total) and verify state at 2, 4, 8, 16, 32
+		for (int craft = 1; craft <= 16; craft++) {
+			for (int t = 0; t < 80; t++) {
+				CrucibleBlockEntity.serverTick(level, crucibleAbs, level.getBlockState(crucibleAbs), crucibleBe);
+			}
+			int expectedBronze = craft * 2;
+			ItemStack out = crucibleBe.getItem(CrucibleMenu.OUTPUT_SLOT);
+			if (!out.is(ModItems.BRONZE_INGOT) || out.getCount() != expectedBronze) {
+				helper.fail("After craft " + craft + " expected " + expectedBronze + " bronze ingots, got " + out);
+			}
+			CrucibleContent actualContent = level.getBlockState(crucibleAbs).getValue(CrucibleBlock.CONTENT);
+			CrucibleContent expectedContent = CrucibleContent.forSmeltedCount(expectedBronze);
+			if (actualContent != expectedContent) {
+				helper.fail("At " + expectedBronze + " ingots expected " + expectedContent + ", got " + actualContent);
+			}
+		}
+
+		// At 32 ingots (SLAG_5), further ticking must NOT craft more bronze even with inputs left
+		for (int t = 0; t < 100; t++) {
+			CrucibleBlockEntity.serverTick(level, crucibleAbs, level.getBlockState(crucibleAbs), crucibleBe);
+		}
+		if (crucibleBe.getItem(CrucibleMenu.OUTPUT_SLOT).getCount() != 32) {
+			helper.fail("Expected smelting to stop at 32 ingots (SLAG_5), got " + crucibleBe.getItem(CrucibleMenu.OUTPUT_SLOT).getCount());
+		}
+
+		// Dump slag using an empty bucket: crucible becomes EMPTY and bucket stays empty
+		player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.BUCKET));
+		level.getBlockState(crucibleAbs).useItemOn(player.getMainHandItem(), level, player, InteractionHand.MAIN_HAND, hit);
+		if (level.getBlockState(crucibleAbs).getValue(CrucibleBlock.CONTENT) != CrucibleContent.EMPTY
+			|| !player.getMainHandItem().is(Items.BUCKET)
+			|| crucibleBe.getSmeltedCount() != 0) {
+			helper.fail("Expected dumping slag with empty bucket to reset crucible to EMPTY and keep bucket empty");
+		}
+
+		BlockPos tableRel = new BlockPos(3, 1, 1);
+		BlockPos tableAbs = helper.absolutePos(tableRel);
+		helper.setBlock(tableRel, ModBlocks.SEWING_TABLE.defaultBlockState().setValue(SewingTableBlock.FACING, Direction.EAST));
+		double maxY = level.getBlockState(tableAbs).getShape(level, tableAbs).max(Direction.Axis.Y);
+		if (maxY <= 1.2) {
+			helper.fail("Expected sewing table shape to include tall spool stand (maxY > 1.2), got " + maxY);
+		}
+		helper.succeed();
+	}
+
+	@GameTest(maxTicks = 10)
+	public void crucibleLiquidBurnsAndAppliesSlagEffectsByStage(final GameTestHelper helper) {
+		BlockPos posRel = new BlockPos(1, 1, 1);
+		BlockPos posAbs = helper.absolutePos(posRel);
+		ServerLevel level = helper.getLevel();
+
+		// 1. Fresh LAVA: burns (300 ticks), no nausea or poison
+		helper.setBlock(posRel, ModBlocks.CRUCIBLE.defaultBlockState().setValue(CrucibleBlock.CONTENT, CrucibleContent.LAVA));
+		Pig pigLava = helper.spawn(EntityTypes.PIG, posRel);
+		triggerCrucibleContact(level, posAbs, pigLava);
+		if (pigLava.getRemainingFireTicks() != CrucibleBlock.LAVA_BURN_TICKS) {
+			helper.fail("Expected LAVA crucible to ignite entity for " + CrucibleBlock.LAVA_BURN_TICKS + " ticks, got " + pigLava.getRemainingFireTicks());
+		}
+		if (pigLava.hasEffect(MobEffects.NAUSEA) || pigLava.hasEffect(MobEffects.POISON)) {
+			helper.fail("Expected fresh LAVA crucible not to apply nausea or poison");
+		}
+
+		// 2. SLAG_2 (after 4 ingots): burns + nausea (300 ticks), no poison
+		helper.setBlock(posRel, ModBlocks.CRUCIBLE.defaultBlockState().setValue(CrucibleBlock.CONTENT, CrucibleContent.SLAG_2));
+		Pig pigSlag2 = helper.spawn(EntityTypes.PIG, posRel);
+		triggerCrucibleContact(level, posAbs, pigSlag2);
+		if (pigSlag2.getRemainingFireTicks() != CrucibleBlock.LAVA_BURN_TICKS
+			|| !pigSlag2.hasEffect(MobEffects.NAUSEA)
+			|| pigSlag2.getEffect(MobEffects.NAUSEA).getDuration() != CrucibleBlock.LAVA_BURN_TICKS
+			|| pigSlag2.hasEffect(MobEffects.POISON)) {
+			helper.fail("Expected SLAG_2 crucible to apply burn + 300t nausea without poison");
+		}
+
+		// 3. SLAG_4 (after 16 ingots): burns + nausea (300 ticks) + poison (300 ticks)
+		helper.setBlock(posRel, ModBlocks.CRUCIBLE.defaultBlockState().setValue(CrucibleBlock.CONTENT, CrucibleContent.SLAG_4));
+		Pig pigSlag4 = helper.spawn(EntityTypes.PIG, posRel);
+		triggerCrucibleContact(level, posAbs, pigSlag4);
+		if (pigSlag4.getRemainingFireTicks() != CrucibleBlock.LAVA_BURN_TICKS
+			|| !pigSlag4.hasEffect(MobEffects.NAUSEA)
+			|| pigSlag4.getEffect(MobEffects.NAUSEA).getDuration() != CrucibleBlock.LAVA_BURN_TICKS
+			|| !pigSlag4.hasEffect(MobEffects.POISON)
+			|| pigSlag4.getEffect(MobEffects.POISON).getDuration() != CrucibleBlock.LAVA_BURN_TICKS) {
+			helper.fail("Expected SLAG_4 crucible to apply burn + 300t nausea + 300t poison");
+		}
+		helper.succeed();
+	}
+
+	private static void triggerCrucibleContact(final ServerLevel level, final BlockPos pos, final Pig entity) {
+		InsideBlockEffectApplier.StepBasedCollector collector = new InsideBlockEffectApplier.StepBasedCollector();
+		level.getBlockState(pos).entityInside(level, pos, entity, collector, true);
+		collector.applyAndClear(entity);
 	}
 
 	private static void assertBiomeHasPlacedFeature(

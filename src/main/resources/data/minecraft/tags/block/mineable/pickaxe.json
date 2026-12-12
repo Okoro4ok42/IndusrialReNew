@@ -16,6 +16,7 @@
     "ir:copper_pipe",
     "ir:brass_pipe",
     "ir:copper_spigot",
-    "ir:brass_spigot"
+    "ir:brass_spigot",
+    "ir:crucible"
   ]
 }

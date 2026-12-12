@@ -5,6 +5,7 @@ import com.okoro4ok.ir.registry.ModBlockEntities;
 import com.okoro4ok.ir.registry.ModBlocks;
 import com.okoro4ok.ir.registry.ModEntities;
 import com.okoro4ok.ir.registry.ModItems;
+import com.okoro4ok.ir.registry.ModMenus;
 import com.okoro4ok.ir.registry.ModParticles;
 import com.okoro4ok.ir.registry.ModWorldgen;
 import net.fabricmc.api.ModInitializer;
@@ -23,6 +24,7 @@ public class IndustrialReNew implements ModInitializer {
 		ModWorldgen.initialize();
 		ModBlocks.initialize();
 		ModBlockEntities.initialize();
+		ModMenus.initialize();
 		ModEntities.initialize();
 		ModItems.initialize();
 		LOGGER.info("Initializing Industrial ReNew ({})", MOD_ID);
