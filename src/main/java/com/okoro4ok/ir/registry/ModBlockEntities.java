@@ -3,6 +3,7 @@ package com.okoro4ok.ir.registry;
 import com.okoro4ok.ir.IndustrialReNew;
 import com.okoro4ok.ir.world.level.block.entity.CrucibleBlockEntity;
 import com.okoro4ok.ir.world.level.block.entity.PlacerBlockEntity;
+import com.okoro4ok.ir.world.level.block.entity.SewingTableBlockEntity;
 import net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityTypeBuilder;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -22,6 +23,11 @@ public final class ModBlockEntities {
 		BuiltInRegistries.BLOCK_ENTITY_TYPE,
 		IndustrialReNew.id("crucible"),
 		FabricBlockEntityTypeBuilder.create(CrucibleBlockEntity::new, ModBlocks.CRUCIBLE).build()
+	);
+	public static final BlockEntityType<SewingTableBlockEntity> SEWING_TABLE = Registry.register(
+		BuiltInRegistries.BLOCK_ENTITY_TYPE,
+		IndustrialReNew.id("sewing_table"),
+		FabricBlockEntityTypeBuilder.create(SewingTableBlockEntity::new, ModBlocks.SEWING_TABLE).build()
 	);
 
 	private ModBlockEntities() {

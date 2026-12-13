@@ -1,0 +1,26 @@
+{
+  "block.crucible.ingot_casting": {
+    "subtitle": "subtitles.ir.block.crucible.ingot_casting",
+    "sounds": [
+      "ir:block/crucible/ingot_casting"
+    ]
+  },
+  "block.crucible.boiling": {
+    "subtitle": "subtitles.ir.block.crucible.boiling",
+    "sounds": [
+      "ir:block/crucible/boiling"
+    ]
+  },
+  "block.sewing_table.working": {
+    "subtitle": "subtitles.ir.block.sewing_table.working",
+    "sounds": [
+      "ir:block/sewing_table/working"
+    ]
+  },
+  "block.sewing_table.stop_working": {
+    "subtitle": "subtitles.ir.block.sewing_table.stop_working",
+    "sounds": [
+      "ir:block/sewing_table/stop_working"
+    ]
+  }
+}

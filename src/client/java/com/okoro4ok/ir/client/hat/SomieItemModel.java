@@ -37,6 +37,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.ItemOwner;
+import net.minecraft.world.entity.player.PlayerModelPart;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.ResolvableProfile;
@@ -52,6 +53,14 @@ import org.jspecify.annotations.Nullable;
  * dynamically textured with the wearing/holding player's live skin (or the local player's skin in GUI).
  */
 public final class SomieItemModel implements ItemModel {
+	private static final int ALL_OVERLAY_PARTS_MASK =
+		PlayerModelPart.HAT.getMask()
+			| PlayerModelPart.JACKET.getMask()
+			| PlayerModelPart.LEFT_SLEEVE.getMask()
+			| PlayerModelPart.RIGHT_SLEEVE.getMask()
+			| PlayerModelPart.RIGHT_PANTS_LEG.getMask()
+			| PlayerModelPart.LEFT_PANTS_LEG.getMask();
+
 	private final SomieSpecialRenderer specialRenderer;
 	private final ModelRenderProperties properties;
 	private final PlayerSkinRenderCache playerSkinRenderCache;
@@ -91,44 +100,80 @@ public final class SomieItemModel implements ItemModel {
 			output.appendModelIdentityElement(foilType);
 		}
 
-		Identifier skinTexture = this.resolveSkinTexture(item, owner);
+		SomieRenderData renderData = this.resolveRenderData(item, owner);
 		layer.setExtents(this.extents);
 		layer.setLocalTransform(this.transformation);
-		layer.setupSpecialModel(this.specialRenderer, skinTexture);
-		output.appendModelIdentityElement(skinTexture);
+		layer.setupSpecialModel(this.specialRenderer, renderData);
+		output.appendModelIdentityElement(renderData);
 		this.properties.applyToLayer(layer, displayContext);
 	}
 
-	private Identifier resolveSkinTexture(final ItemStack item, final @Nullable ItemOwner owner) {
+	private SomieRenderData resolveRenderData(final ItemStack item, final @Nullable ItemOwner owner) {
 		ResolvableProfile profile = item.get(DataComponents.PROFILE);
 		if (profile != null) {
-			return this.playerSkinRenderCache.getOrDefault(profile).playerSkin().body().texturePath();
+			return new SomieRenderData(
+				this.playerSkinRenderCache.getOrDefault(profile).playerSkin().body().texturePath(),
+				ALL_OVERLAY_PARTS_MASK
+			);
 		}
 		if (owner != null && owner.asLivingEntity() instanceof AbstractClientPlayer player) {
-			return player.getSkin().body().texturePath();
+			return new SomieRenderData(player.getSkin().body().texturePath(), extractOverlayMask(player));
 		}
 		AbstractClientPlayer localPlayer = Minecraft.getInstance().player;
 		if (localPlayer != null) {
-			return localPlayer.getSkin().body().texturePath();
+			return new SomieRenderData(localPlayer.getSkin().body().texturePath(), extractOverlayMask(localPlayer));
 		}
-		return DefaultPlayerSkin.getDefaultSkin().body().texturePath();
+		return new SomieRenderData(DefaultPlayerSkin.getDefaultSkin().body().texturePath(), ALL_OVERLAY_PARTS_MASK);
 	}
 
-	private record BakedDollQuad(Vector3fc[] positions, float[] us, float[] vs, Vector3fc normal) {
+	private static int extractOverlayMask(final AbstractClientPlayer player) {
+		int mask = 0;
+		for (PlayerModelPart part : PlayerModelPart.values()) {
+			if (player.isModelPartShown(part)) {
+				mask |= part.getMask();
+			}
+		}
+		return mask;
 	}
 
-	private static final class SomieSpecialRenderer implements SpecialModelRenderer<Identifier> {
-		private final List<BakedDollQuad> quads;
+	private record SomieRenderData(Identifier skinTexture, int overlayMask) {
+	}
+
+	private record BakedDollQuad(Vector3fc[] positions, float[] us, float[] vs, Vector3fc normal, int overlayPartMask) {
+	}
+
+	private record OverlayLayerSpec(PlayerModelPart part, float inflation, float uvOffsetU, float uvOffsetV) {
+	}
+
+	// Matches the 6 elements of assets/ir/models/item/somie.json (head, body, left arm, right arm, right leg, left leg)
+	// and vanilla PlayerModel 64x64 skin overlay regions (+32/+16/-16 px shifts in normalized [0..1] UV space).
+	private static final OverlayLayerSpec[] OVERLAY_SPECS = new OverlayLayerSpec[]{
+		new OverlayLayerSpec(PlayerModelPart.HAT, 0.375F, 0.5F, 0.0F),
+		new OverlayLayerSpec(PlayerModelPart.JACKET, 0.125F, 0.0F, 0.25F),
+		new OverlayLayerSpec(PlayerModelPart.LEFT_SLEEVE, 0.125F, 0.25F, 0.0F),
+		new OverlayLayerSpec(PlayerModelPart.RIGHT_SLEEVE, 0.125F, 0.0F, 0.25F),
+		new OverlayLayerSpec(PlayerModelPart.RIGHT_PANTS_LEG, 0.125F, 0.0F, 0.25F),
+		new OverlayLayerSpec(PlayerModelPart.LEFT_PANTS_LEG, 0.125F, -0.25F, 0.0F)
+	};
+
+	private static final class SomieSpecialRenderer implements SpecialModelRenderer<SomieRenderData> {
+		private final List<BakedDollQuad> baseQuads;
+		private final List<BakedDollQuad> overlayQuads;
 		private final Vector3fc[] extents;
 
-		private SomieSpecialRenderer(final List<BakedDollQuad> quads, final Vector3fc[] extents) {
-			this.quads = quads;
+		private SomieSpecialRenderer(
+			final List<BakedDollQuad> baseQuads,
+			final List<BakedDollQuad> overlayQuads,
+			final Vector3fc[] extents
+		) {
+			this.baseQuads = baseQuads;
+			this.overlayQuads = overlayQuads;
 			this.extents = extents;
 		}
 
 		@Override
 		public void submit(
-			final @Nullable Identifier skinTexture,
+			final @Nullable SomieRenderData renderData,
 			final PoseStack poseStack,
 			final SubmitNodeCollector submitNodeCollector,
 			final int lightCoords,
@@ -136,32 +181,53 @@ public final class SomieItemModel implements ItemModel {
 			final boolean hasFoil,
 			final int outlineColor
 		) {
-			Identifier texture = skinTexture != null ? skinTexture : DefaultPlayerSkin.getDefaultSkin().body().texturePath();
+			Identifier texture = renderData != null
+				? renderData.skinTexture()
+				: DefaultPlayerSkin.getDefaultSkin().body().texturePath();
+			int overlayMask = renderData != null ? renderData.overlayMask() : ALL_OVERLAY_PARTS_MASK;
 			RenderType renderType = RenderTypes.entityTranslucent(texture);
 			submitNodeCollector.submitCustomGeometry(poseStack, renderType, (pose, buffer) -> {
 				Matrix4f poseMatrix = pose.pose();
 				Vector3f pos = new Vector3f();
 				Vector3f normal = new Vector3f();
-				for (BakedDollQuad quad : this.quads) {
-					pose.transformNormal(quad.normal(), normal);
-					for (int i = 0; i < 4; i++) {
-						poseMatrix.transformPosition(quad.positions()[i], pos);
-						buffer.addVertex(
-							pos.x(),
-							pos.y(),
-							pos.z(),
-							-1,
-							quad.us()[i],
-							quad.vs()[i],
-							overlayCoords,
-							lightCoords,
-							normal.x(),
-							normal.y(),
-							normal.z()
-						);
+				for (BakedDollQuad quad : this.baseQuads) {
+					emitQuad(quad, pose, poseMatrix, pos, normal, buffer, overlayCoords, lightCoords);
+				}
+				for (BakedDollQuad quad : this.overlayQuads) {
+					if ((overlayMask & quad.overlayPartMask()) != 0) {
+						emitQuad(quad, pose, poseMatrix, pos, normal, buffer, overlayCoords, lightCoords);
 					}
 				}
 			});
+		}
+
+		private static void emitQuad(
+			final BakedDollQuad quad,
+			final PoseStack.Pose pose,
+			final Matrix4f poseMatrix,
+			final Vector3f pos,
+			final Vector3f normal,
+			final com.mojang.blaze3d.vertex.VertexConsumer buffer,
+			final int overlayCoords,
+			final int lightCoords
+		) {
+			pose.transformNormal(quad.normal(), normal);
+			for (int i = 0; i < 4; i++) {
+				poseMatrix.transformPosition(quad.positions()[i], pos);
+				buffer.addVertex(
+					pos.x(),
+					pos.y(),
+					pos.z(),
+					-1,
+					quad.us()[i],
+					quad.vs()[i],
+					overlayCoords,
+					lightCoords,
+					normal.x(),
+					normal.y(),
+					normal.z()
+				);
+			}
 		}
 
 		@Override
@@ -172,7 +238,7 @@ public final class SomieItemModel implements ItemModel {
 		}
 
 		@Override
-		public @Nullable Identifier extractArgument(final ItemStack stack) {
+		public @Nullable SomieRenderData extractArgument(final ItemStack stack) {
 			return null;
 		}
 	}
@@ -199,17 +265,32 @@ public final class SomieItemModel implements ItemModel {
 			TextureSlots textureSlots = resolvedModel.getTopTextureSlots();
 			ModelRenderProperties properties = ModelRenderProperties.fromResolvedModel(baker, resolvedModel, textureSlots);
 
-			List<BakedDollQuad> quads = new ArrayList<>();
+			List<BakedDollQuad> baseQuads = new ArrayList<>();
+			List<BakedDollQuad> overlayQuads = new ArrayList<>();
 			List<Vector3fc> extentsList = new ArrayList<>();
 			UnbakedGeometry geometry = resolvedModel.getTopGeometry();
 			if (geometry instanceof UnbakedCuboidGeometry cuboidGeometry) {
-				for (CuboidModelElement element : cuboidGeometry.elements()) {
-					bakeElement(element, quads, extentsList);
+				List<CuboidModelElement> elements = cuboidGeometry.elements();
+				for (int i = 0; i < elements.size(); i++) {
+					CuboidModelElement element = elements.get(i);
+					bakeElement(element, 0.0F, 0.0F, 0.0F, 0, baseQuads, extentsList);
+					if (i < OVERLAY_SPECS.length) {
+						OverlayLayerSpec overlay = OVERLAY_SPECS[i];
+						bakeElement(
+							element,
+							overlay.inflation(),
+							overlay.uvOffsetU(),
+							overlay.uvOffsetV(),
+							overlay.part().getMask(),
+							overlayQuads,
+							extentsList
+						);
+					}
 				}
 			}
 
 			Vector3fc[] extents = extentsList.toArray(Vector3fc[]::new);
-			SomieSpecialRenderer renderer = new SomieSpecialRenderer(List.copyOf(quads), extents);
+			SomieSpecialRenderer renderer = new SomieSpecialRenderer(List.copyOf(baseQuads), List.copyOf(overlayQuads), extents);
 			return new SomieItemModel(renderer, properties, context.playerSkinRenderCache(), extents, modelTransform);
 		}
 
@@ -220,11 +301,21 @@ public final class SomieItemModel implements ItemModel {
 
 		private static void bakeElement(
 			final CuboidModelElement element,
+			final float inflation,
+			final float uvOffsetU,
+			final float uvOffsetV,
+			final int overlayPartMask,
 			final List<BakedDollQuad> outQuads,
 			final List<Vector3fc> outExtents
 		) {
-			Vector3fc from = element.from();
-			Vector3fc to = element.to();
+			Vector3fc rawFrom = element.from();
+			Vector3fc rawTo = element.to();
+			Vector3fc from = inflation == 0.0F
+				? rawFrom
+				: new Vector3f(rawFrom.x() - inflation, rawFrom.y() - inflation, rawFrom.z() - inflation);
+			Vector3fc to = inflation == 0.0F
+				? rawTo
+				: new Vector3f(rawTo.x() + inflation, rawTo.y() + inflation, rawTo.z() + inflation);
 			CuboidRotation rotation = element.rotation();
 			for (Map.Entry<Direction, CuboidFace> entry : element.faces().entrySet()) {
 				Direction facing = entry.getKey();
@@ -246,15 +337,15 @@ public final class SomieItemModel implements ItemModel {
 					}
 					positions[i] = vertex;
 					outExtents.add(vertex);
-					us[i] = CuboidFace.getU(uvs, face.rotation(), i);
-					vs[i] = CuboidFace.getV(uvs, face.rotation(), i);
+					us[i] = CuboidFace.getU(uvs, face.rotation(), i) + uvOffsetU;
+					vs[i] = CuboidFace.getV(uvs, face.rotation(), i) + uvOffsetV;
 				}
 				Vector3f normal = new Vector3f();
 				GeometryUtils.normal(positions[0], positions[1], positions[2], normal);
 				if (!normal.isFinite() || normal.lengthSquared() < 1.0E-6F) {
 					normal.set(facing.getUnitVec3f());
 				}
-				outQuads.add(new BakedDollQuad(positions, us, vs, normal));
+				outQuads.add(new BakedDollQuad(positions, us, vs, normal, overlayPartMask));
 			}
 		}
 	}

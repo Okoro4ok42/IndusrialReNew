@@ -153,6 +153,58 @@ public final class ModItems {
 	public static final Item TALL_TOP_HAT = registerHat("tall_top_hat");
 	public static final Item TOP_HAT = registerHat("top_hat");
 	public static final Item USHANKA = registerHat("ushanka");
+	public static final Item ANGEL_AND_DEVIL = registerHat("angel_and_devil");
+	public static final Item BEE_FRIEND = registerHat("bee_friend");
+	public static final Item BEEHOLDER = registerHat("beeholder");
+	public static final Item BEETLE_FRIEND = registerHat("beetle_friend");
+	public static final Item BINKY = registerHat("binky");
+	public static final Item BLACK_CHEF_TOQUE = registerHat("black_chef_toque");
+	public static final Item RED_CHEF_TOQUE = registerHat("red_chef_toque");
+	public static final Item BUNNY_EARS = registerHat("bunny_ears");
+	public static final Item BUNNY_ON_HEAD = registerHat("bunny_on_head");
+	public static final Item BURGER_HAT = registerHat("burger_hat");
+	public static final Item CANDLE_HAT = registerHat("candle_hat");
+	public static final Item CARTOON_EGG = registerHat("cartoon_egg");
+	public static final Item CATERPILLAR_FRIEND = registerHat("caterpillar_friend");
+	public static final Item CHEESE_SLICE = registerHat("cheese_slice");
+	public static final Item CHI_EARS = registerHat("chi_ears");
+	public static final Item CIRCULAR_GLASSES = registerHat("circular_glasses");
+	public static final Item DARK_MIMIC = registerHat("dark_mimic");
+	public static final Item DEJIKO_HAT = registerHat("dejiko_hat");
+	public static final Item DIGLETT = registerHat("diglett");
+	public static final Item DOCTORS_GEAR = registerHat("doctors_gear");
+	public static final Item DORK_GLASSES = registerHat("dork_glasses");
+	public static final Item DRAGON_SKULL = registerHat("dragon_skull");
+	public static final Item DUNGEON_SLIME_CUBE = registerHat("dungeon_slime_cube");
+	public static final Item ENDER_DRAGON_SKULL = registerHat("ender_dragon_skull");
+	public static final Item FINN_HOOD = registerHat("finn_hood");
+	public static final Item FOX_HAT = registerHat("fox_hat");
+	public static final Item FROZEN_HEAD = registerHat("frozen_head");
+	public static final Item GOLD_MIMIC = registerHat("gold_mimic");
+	public static final Item GREEN_DRAGON_HEAD = registerHat("green_dragon_head");
+	public static final Item GREY_FOX_HAT = registerHat("grey_fox_hat");
+	public static final Item ICE_DRAGON_SKULL = registerHat("ice_dragon_skull");
+	public static final Item LONG_FOX_EARS = registerHat("long_fox_ears");
+	public static final Item MIMIC = registerHat("mimic");
+	public static final Item MONOCLE = registerHat("monocle");
+	public static final Item NEKO_EARS = registerHat("neko_ears");
+	public static final Item POGGERS = registerHat("poggers");
+	public static final Item POTION_HEAD = registerHat("potion_head");
+	public static final Item RAINCLOUD = registerHat("raincloud");
+	public static final Item RIM_GLASSES = registerHat("rim_glasses");
+	public static final Item SHAKE_HEAD = registerHat("shake_head");
+	public static final Item SHEEP_HEAD = registerHat("sheep_head");
+	public static final Item SLIME_HEAD = registerHat("slime_head");
+	public static final Item SPORT_SUNGLASSES = registerHat("sport_sunglasses");
+	public static final Item SPROUT = registerHat("sprout");
+	public static final Item STUCK_LOLLIPOP = registerHat("stuck_lollipop");
+	public static final Item SUMMER_DANGERESQUE_SHADES = registerHat("summer_dangeresque_shades");
+	public static final Item SUMMER_FLAG = registerHat("summer_flag");
+	public static final Item SUMMER_HAT = registerHat("summer_hat");
+	public static final Item SUNGLASSES = registerHat("sunglasses");
+	public static final Item TANUKI_LEAF = registerHat("tanuki_leaf");
+	public static final Item TICK_FRIEND = registerHat("tick_friend");
+	public static final Item TOAST = registerHat("toast");
 
 	public static final List<Item> ALL_HATS = List.of(
 		APPLE_HAT,
@@ -160,6 +212,8 @@ public final class ModItems {
 		ARROW_HAT,
 		BEEKEEPER_MASK,
 		CHEF_TOQUE,
+		BLACK_CHEF_TOQUE,
+		RED_CHEF_TOQUE,
 		CIGARETTE_HAT,
 		COWBOY_HAT,
 		CROWN,
@@ -184,7 +238,57 @@ public final class ModItems {
 		SOUL_FIRE_HAT,
 		TALL_TOP_HAT,
 		TOP_HAT,
-		USHANKA
+		USHANKA,
+		ANGEL_AND_DEVIL,
+		BEE_FRIEND,
+		BEEHOLDER,
+		BEETLE_FRIEND,
+		BINKY,
+		BUNNY_EARS,
+		BUNNY_ON_HEAD,
+		BURGER_HAT,
+		CANDLE_HAT,
+		CARTOON_EGG,
+		CATERPILLAR_FRIEND,
+		CHEESE_SLICE,
+		CHI_EARS,
+		CIRCULAR_GLASSES,
+		DARK_MIMIC,
+		DEJIKO_HAT,
+		DIGLETT,
+		DOCTORS_GEAR,
+		DORK_GLASSES,
+		DRAGON_SKULL,
+		DUNGEON_SLIME_CUBE,
+		ENDER_DRAGON_SKULL,
+		FINN_HOOD,
+		FOX_HAT,
+		FROZEN_HEAD,
+		GOLD_MIMIC,
+		GREEN_DRAGON_HEAD,
+		GREY_FOX_HAT,
+		ICE_DRAGON_SKULL,
+		LONG_FOX_EARS,
+		MIMIC,
+		MONOCLE,
+		NEKO_EARS,
+		POGGERS,
+		POTION_HEAD,
+		RAINCLOUD,
+		RIM_GLASSES,
+		SHAKE_HEAD,
+		SHEEP_HEAD,
+		SLIME_HEAD,
+		SPORT_SUNGLASSES,
+		SPROUT,
+		STUCK_LOLLIPOP,
+		SUMMER_DANGERESQUE_SHADES,
+		SUMMER_FLAG,
+		SUMMER_HAT,
+		SUNGLASSES,
+		TANUKI_LEAF,
+		TICK_FRIEND,
+		TOAST
 	);
 
 	public static final CreativeModeTab INDUSTRIAL_RENEW_TAB = Registry.register(

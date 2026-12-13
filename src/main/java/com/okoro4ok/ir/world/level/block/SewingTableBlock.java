@@ -1,24 +1,38 @@
 package com.okoro4ok.ir.world.level.block;
 
+import com.okoro4ok.ir.registry.ModBlockEntities;
+import com.okoro4ok.ir.world.level.block.entity.SewingTableBlockEntity;
 import java.util.Map;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.Containers;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.MenuProvider;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityTicker;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
+import org.jspecify.annotations.Nullable;
 
 /**
- * Tailoring / sewing table workstation block with directional orientation and matching tabletop + spool-stand hitbox.
- * Functional GUI and sewing recipes remain unimplemented until designed.
+ * Tailoring / sewing table workstation block with 3x3 crafting grid GUI and directional tabletop + spool-stand hitbox.
  */
-public class SewingTableBlock extends HorizontalDirectionalBlock {
+public class SewingTableBlock extends HorizontalDirectionalBlock implements EntityBlock {
 	private static final VoxelShape TABLE_BASE = Shapes.or(
 		Block.box(0.0, 7.25, 0.0, 16.0, 12.0, 16.0),
 		Block.box(1.0, 0.0, 1.0, 3.0, 10.5, 3.0),
@@ -53,6 +67,57 @@ public class SewingTableBlock extends HorizontalDirectionalBlock {
 		final CollisionContext context
 	) {
 		return SHAPES.getOrDefault(state.getValue(FACING), TABLE_BASE);
+	}
+
+	@Override
+	public BlockEntity newBlockEntity(final BlockPos worldPosition, final BlockState blockState) {
+		return new SewingTableBlockEntity(worldPosition, blockState);
+	}
+
+	@Override
+	public @Nullable <T extends BlockEntity> BlockEntityTicker<T> getTicker(
+		final Level level,
+		final BlockState state,
+		final BlockEntityType<T> blockEntityType
+	) {
+		if (level.isClientSide() || blockEntityType != ModBlockEntities.SEWING_TABLE) {
+			return null;
+		}
+		return (lvl, pos, blockState, be) -> SewingTableBlockEntity.serverTick(lvl, pos, blockState, (SewingTableBlockEntity) be);
+	}
+
+	@Override
+	protected @Nullable MenuProvider getMenuProvider(final BlockState state, final Level level, final BlockPos pos) {
+		return level.getBlockEntity(pos) instanceof MenuProvider menuProvider ? menuProvider : null;
+	}
+
+	@Override
+	protected InteractionResult useWithoutItem(
+		final BlockState state,
+		final Level level,
+		final BlockPos pos,
+		final Player player,
+		final BlockHitResult hitResult
+	) {
+		if (!level.isClientSide() && level.getBlockEntity(pos) instanceof SewingTableBlockEntity table) {
+			player.openMenu(table);
+		}
+		return InteractionResult.SUCCESS;
+	}
+
+	@Override
+	protected void affectNeighborsAfterRemoval(final BlockState state, final ServerLevel level, final BlockPos pos, final boolean movedByPiston) {
+		Containers.updateNeighboursAfterDestroy(state, level, pos);
+	}
+
+	@Override
+	protected boolean hasAnalogOutputSignal(final BlockState state) {
+		return true;
+	}
+
+	@Override
+	protected int getAnalogOutputSignal(final BlockState state, final Level level, final BlockPos pos, final Direction direction) {
+		return AbstractContainerMenu.getRedstoneSignalFromBlockEntity(level.getBlockEntity(pos));
 	}
 
 	@Override

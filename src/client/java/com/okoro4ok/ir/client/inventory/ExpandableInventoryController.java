@@ -2,6 +2,7 @@ package com.okoro4ok.ir.client.inventory;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import com.okoro4ok.ir.IndustrialReNew;
+import com.okoro4ok.ir.cosmetic.CosmeticEquipmentContainer;
 import com.okoro4ok.ir.cosmetic.CosmeticSlotType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -130,10 +131,11 @@ public final class ExpandableInventoryController {
 			return originalX + getCraftingOffsetX();
 		}
 		if (screen instanceof CreativeModeInventoryScreen creative && creative.isInventoryOpen()) {
-			if (slot.index == CosmeticSlotType.GLASSES.menuSlotIndex()) {
+			CosmeticSlotType creativeCosmetic = resolveCreativeCosmeticSlot(slot);
+			if (creativeCosmetic == CosmeticSlotType.GLASSES) {
 				return CREATIVE_GLASSES_X;
 			}
-			if (slot.index == CosmeticSlotType.HAT.menuSlotIndex() || slot.index == CosmeticSlotType.MASK.menuSlotIndex()) {
+			if (creativeCosmetic == CosmeticSlotType.HAT || creativeCosmetic == CosmeticSlotType.MASK) {
 				return CREATIVE_HEAD_X;
 			}
 		}
@@ -145,13 +147,28 @@ public final class ExpandableInventoryController {
 			return originalY;
 		}
 		if (screen instanceof CreativeModeInventoryScreen creative && creative.isInventoryOpen()) {
-			if (slot.index == CosmeticSlotType.GLASSES.menuSlotIndex()
-				|| slot.index == CosmeticSlotType.HAT.menuSlotIndex()
-				|| slot.index == CosmeticSlotType.MASK.menuSlotIndex()) {
+			if (resolveCreativeCosmeticSlot(slot) != null) {
 				return CREATIVE_TOP_ROW_Y;
 			}
 		}
 		return originalY;
+	}
+
+	/**
+	 * Creative's Survival-Inventory tab wraps InventoryMenu slots in {@code SlotWrapper} via {@code slots.add(slot)},
+	 * leaving {@code slot.index == 0} and storing the InventoryMenu slot index in {@code slot.getContainerSlot()}.
+	 */
+	private static @Nullable CosmeticSlotType resolveCreativeCosmeticSlot(final Slot slot) {
+		if (!(slot.container instanceof CosmeticEquipmentContainer)) {
+			return null;
+		}
+		int containerSlot = slot.getContainerSlot();
+		for (CosmeticSlotType type : CosmeticSlotType.values()) {
+			if (containerSlot == type.menuSlotIndex() || containerSlot == type.containerIndex()) {
+				return type;
+			}
+		}
+		return null;
 	}
 
 	public static @Nullable Identifier filterNoItemIcon(

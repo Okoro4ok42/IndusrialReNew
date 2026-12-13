@@ -7,6 +7,7 @@ import com.okoro4ok.ir.registry.ModEntities;
 import com.okoro4ok.ir.registry.ModItems;
 import com.okoro4ok.ir.registry.ModMenus;
 import com.okoro4ok.ir.registry.ModParticles;
+import com.okoro4ok.ir.registry.ModSounds;
 import com.okoro4ok.ir.registry.ModWorldgen;
 import net.fabricmc.api.ModInitializer;
 import net.minecraft.resources.Identifier;
@@ -20,6 +21,7 @@ public class IndustrialReNew implements ModInitializer {
 	@Override
 	public void onInitialize() {
 		ModParticles.initialize();
+		ModSounds.initialize();
 		ModAttachments.initialize();
 		ModWorldgen.initialize();
 		ModBlocks.initialize();

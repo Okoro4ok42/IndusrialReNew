@@ -1,13 +1,13 @@
 package com.okoro4ok.ir.world.level.block.entity;
 
 import com.okoro4ok.ir.registry.ModBlockEntities;
+import com.okoro4ok.ir.registry.ModSounds;
 import com.okoro4ok.ir.world.inventory.CrucibleMenu;
 import com.okoro4ok.ir.world.level.block.CrucibleBlock;
 import com.okoro4ok.ir.world.level.block.CrucibleContent;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.NonNullList;
 import net.minecraft.network.chat.Component;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.entity.player.Inventory;
@@ -29,11 +29,15 @@ public class CrucibleBlockEntity extends RandomizableContainerBlockEntity {
 	public static final int CONTAINER_SIZE = CrucibleMenu.CONTAINER_SLOT_COUNT;
 	private static final Component DEFAULT_NAME = Component.translatable("container.ir.crucible");
 
+	// melting_pot_heating_up_metals_to_boiling_point.ogg is ~8.36s (~167 ticks); replay cleanly every 160 ticks while smelting
+	private static final int BOILING_SOUND_INTERVAL_TICKS = 160;
+
 	private NonNullList<ItemStack> items = NonNullList.withSize(CONTAINER_SIZE, ItemStack.EMPTY);
 	private int progress = 0;
 	private int maxProgress = 80;
 	private int activeInputMask = 0;
 	private int smeltedCount = 0;
+	private int boilingSoundCooldown = 0;
 
 	private final ContainerData dataAccess = new ContainerData() {
 		@Override
@@ -75,6 +79,7 @@ public class CrucibleBlockEntity extends RandomizableContainerBlockEntity {
 		this.progress = 0;
 		this.activeInputMask = 0;
 		this.smeltedCount = 0;
+		this.boilingSoundCooldown = 0;
 		this.setChanged();
 	}
 
@@ -84,6 +89,10 @@ public class CrucibleBlockEntity extends RandomizableContainerBlockEntity {
 		final BlockState state,
 		final CrucibleBlockEntity crucible
 	) {
+		if (crucible.boilingSoundCooldown > 0) {
+			crucible.boilingSoundCooldown--;
+		}
+
 		CrucibleContent content = state.getValue(CrucibleBlock.CONTENT);
 		if (!content.canSmelt()) {
 			if (crucible.progress != 0 || crucible.activeInputMask != 0) {
@@ -102,6 +111,11 @@ public class CrucibleBlockEntity extends RandomizableContainerBlockEntity {
 				crucible.setChanged();
 			}
 			return;
+		}
+
+		if (crucible.boilingSoundCooldown <= 0) {
+			level.playSound(null, pos, ModSounds.CRUCIBLE_BOILING, SoundSource.BLOCKS, 0.7F, 1.0F);
+			crucible.boilingSoundCooldown = BOILING_SOUND_INTERVAL_TICKS;
 		}
 
 		crucible.maxProgress = match.recipe().smeltTime();
@@ -146,7 +160,7 @@ public class CrucibleBlockEntity extends RandomizableContainerBlockEntity {
 		if (state.getValue(CrucibleBlock.CONTENT) != nextContent) {
 			level.setBlock(pos, state.setValue(CrucibleBlock.CONTENT, nextContent), Block.UPDATE_ALL);
 		}
-		level.playSound(null, pos, SoundEvents.LAVA_POP, SoundSource.BLOCKS, 0.5F, 0.9F + level.getRandom().nextFloat() * 0.2F);
+		level.playSound(null, pos, ModSounds.CRUCIBLE_INGOT_CASTING, SoundSource.BLOCKS, 0.85F, 0.95F + level.getRandom().nextFloat() * 0.1F);
 		this.setChanged();
 	}
 

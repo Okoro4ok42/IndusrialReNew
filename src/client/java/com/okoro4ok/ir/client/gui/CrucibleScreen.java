@@ -10,27 +10,28 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Inventory;
 
 /**
- * Client container screen for the Crucible using the artist's 176x188 melting_pot_gui.png layout.
+ * Client container screen for the Crucible using the artist's 176x188 layout and 3-phase bubble strips:
+ * start (42 frames) -> boiling loop (80 frames) -> fade-out (30 frames).
  */
 public class CrucibleScreen extends AbstractContainerScreen<CrucibleMenu> {
 	private static final Identifier TEXTURE = IndustrialReNew.id("textures/gui/container/crucible.png");
-	private static final Identifier BUBBLES_INTRO_TEXTURE = IndustrialReNew.id("textures/gui/container/crucible_bubbles_intro.png");
-	private static final Identifier BUBBLES_TEXTURE = IndustrialReNew.id("textures/gui/container/crucible_bubbles.png");
+	private static final Identifier BUBBLES_START_TEXTURE = IndustrialReNew.id("textures/gui/container/crucible_bubbles_start.png");
+	private static final Identifier BUBBLES_LOOP_TEXTURE = IndustrialReNew.id("textures/gui/container/crucible_bubbles.png");
+	private static final Identifier BUBBLES_FADE_TEXTURE = IndustrialReNew.id("textures/gui/container/crucible_bubbles_fade.png");
 	private static final int GUI_WIDTH = 176;
 	private static final int GUI_HEIGHT = 188;
 	private static final int SLOT_BG_COLOR = 0xFF8B8B8B;
 
-	// Animated bubbles strips: 32-frame rising intro (64x1536) transitioning seamlessly into 80-frame loop (64x3840)
+	// Exact bubble overlay coordinates (53, 51) and strip frame counts (50 ms/frame = 20 FPS)
 	private static final int BUBBLE_X = 53;
 	private static final int BUBBLE_Y = 51;
 	private static final int BUBBLE_W = 64;
 	private static final int BUBBLE_H = 48;
-	private static final int BUBBLE_INTRO_FRAME_COUNT = 32;
-	private static final int BUBBLE_INTRO_STRIP_HEIGHT = BUBBLE_H * BUBBLE_INTRO_FRAME_COUNT;
-	private static final int BUBBLE_LOOP_FRAME_COUNT = 80;
-	private static final int BUBBLE_LOOP_STRIP_HEIGHT = BUBBLE_H * BUBBLE_LOOP_FRAME_COUNT;
+	private static final int BUBBLE_START_FRAMES = 42;
+	private static final int BUBBLE_LOOP_FRAMES = 80;
+	private static final int BUBBLE_FADE_FRAMES = 30;
 	private static final long BUBBLE_FRAME_MS = 50L;
-	private static final long SMELT_IDLE_GRACE_MS = 250L;
+	private static final long SMELT_IDLE_GRACE_MS = 200L;
 
 	// Exact pixel coordinates of the 4 droplet progress indicators: {dstX, dstY, srcU, srcV, width, height}
 	private static final int[][] DROPLETS = {
@@ -40,7 +41,15 @@ public class CrucibleScreen extends AbstractContainerScreen<CrucibleMenu> {
 		{113, 33, 242, 33, 12, 12}
 	};
 
-	private long smeltAnimStartMs = -1L;
+	private enum BubblePhase {
+		IDLE,
+		STARTING,
+		LOOPING,
+		FADING
+	}
+
+	private BubblePhase bubblePhase = BubblePhase.IDLE;
+	private long phaseStartMs = 0L;
 	private long lastActiveSmeltMs = -1L;
 
 	public CrucibleScreen(final CrucibleMenu menu, final Inventory playerInventory, final Component title) {
@@ -63,46 +72,11 @@ public class CrucibleScreen extends AbstractContainerScreen<CrucibleMenu> {
 			}
 		}
 
-		// Render bottom-to-top bubble rising intro followed by the seamless 80-frame boiling loop while smelting.
 		long nowMs = System.currentTimeMillis();
 		int progress = this.menu.getProgress();
+		this.updateAndRenderBubbles(graphics, xo, yo, progress, nowMs);
+
 		if (progress > 0) {
-			if (this.smeltAnimStartMs < 0L || (this.lastActiveSmeltMs >= 0L && nowMs - this.lastActiveSmeltMs > SMELT_IDLE_GRACE_MS)) {
-				// Anchor start time to current progress ticks if opened mid-smelt, or 0 at fresh smelt start.
-				this.smeltAnimStartMs = nowMs - (long) Math.max(0, progress - 1) * BUBBLE_FRAME_MS;
-			}
-			this.lastActiveSmeltMs = nowMs;
-
-			long totalFrame = Math.max(0L, (nowMs - this.smeltAnimStartMs) / BUBBLE_FRAME_MS);
-			if (totalFrame < BUBBLE_INTRO_FRAME_COUNT) {
-				graphics.blit(
-					RenderPipelines.GUI_TEXTURED,
-					BUBBLES_INTRO_TEXTURE,
-					xo + BUBBLE_X,
-					yo + BUBBLE_Y,
-					0.0F,
-					(float) (totalFrame * BUBBLE_H),
-					BUBBLE_W,
-					BUBBLE_H,
-					BUBBLE_W,
-					BUBBLE_INTRO_STRIP_HEIGHT
-				);
-			} else {
-				int loopFrame = (int) ((totalFrame - BUBBLE_INTRO_FRAME_COUNT) % BUBBLE_LOOP_FRAME_COUNT);
-				graphics.blit(
-					RenderPipelines.GUI_TEXTURED,
-					BUBBLES_TEXTURE,
-					xo + BUBBLE_X,
-					yo + BUBBLE_Y,
-					0.0F,
-					(float) (loopFrame * BUBBLE_H),
-					BUBBLE_W,
-					BUBBLE_H,
-					BUBBLE_W,
-					BUBBLE_LOOP_STRIP_HEIGHT
-				);
-			}
-
 			int maxProgress = this.menu.getMaxProgress();
 			float ratio = Math.min(1.0F, (float) progress / (float) maxProgress);
 			for (int i = 0; i < DROPLETS.length; i++) {
@@ -127,6 +101,83 @@ public class CrucibleScreen extends AbstractContainerScreen<CrucibleMenu> {
 				}
 			}
 		}
+	}
+
+	private void updateAndRenderBubbles(
+		final GuiGraphicsExtractor graphics,
+		final int xo,
+		final int yo,
+		final int progress,
+		final long nowMs
+	) {
+		if (progress > 0) {
+			this.lastActiveSmeltMs = nowMs;
+			if (this.bubblePhase == BubblePhase.IDLE || this.bubblePhase == BubblePhase.FADING) {
+				if (progress > BUBBLE_START_FRAMES) {
+					this.bubblePhase = BubblePhase.LOOPING;
+					this.phaseStartMs = nowMs - (long) (progress - BUBBLE_START_FRAMES) * BUBBLE_FRAME_MS;
+				} else {
+					this.bubblePhase = BubblePhase.STARTING;
+					this.phaseStartMs = nowMs - (long) Math.max(0, progress - 1) * BUBBLE_FRAME_MS;
+				}
+			}
+		} else if ((this.bubblePhase == BubblePhase.STARTING || this.bubblePhase == BubblePhase.LOOPING)
+			&& (this.lastActiveSmeltMs < 0L || nowMs - this.lastActiveSmeltMs > SMELT_IDLE_GRACE_MS)) {
+			this.bubblePhase = BubblePhase.FADING;
+			this.phaseStartMs = nowMs;
+		}
+
+		if (this.bubblePhase == BubblePhase.IDLE) {
+			return;
+		}
+
+		long elapsedFrames = Math.max(0L, (nowMs - this.phaseStartMs) / BUBBLE_FRAME_MS);
+		if (this.bubblePhase == BubblePhase.STARTING) {
+			if (elapsedFrames >= BUBBLE_START_FRAMES) {
+				this.bubblePhase = BubblePhase.LOOPING;
+				this.phaseStartMs += BUBBLE_START_FRAMES * BUBBLE_FRAME_MS;
+				elapsedFrames = Math.max(0L, (nowMs - this.phaseStartMs) / BUBBLE_FRAME_MS);
+			} else {
+				blitBubbleFrame(graphics, BUBBLES_START_TEXTURE, xo, yo, (int) elapsedFrames, BUBBLE_START_FRAMES);
+				return;
+			}
+		}
+
+		if (this.bubblePhase == BubblePhase.LOOPING) {
+			int loopFrame = (int) (elapsedFrames % BUBBLE_LOOP_FRAMES);
+			blitBubbleFrame(graphics, BUBBLES_LOOP_TEXTURE, xo, yo, loopFrame, BUBBLE_LOOP_FRAMES);
+			return;
+		}
+
+		if (this.bubblePhase == BubblePhase.FADING) {
+			if (elapsedFrames >= BUBBLE_FADE_FRAMES) {
+				this.bubblePhase = BubblePhase.IDLE;
+				return;
+			}
+			blitBubbleFrame(graphics, BUBBLES_FADE_TEXTURE, xo, yo, (int) elapsedFrames, BUBBLE_FADE_FRAMES);
+		}
+	}
+
+	private static void blitBubbleFrame(
+		final GuiGraphicsExtractor graphics,
+		final Identifier texture,
+		final int xo,
+		final int yo,
+		final int frameIndex,
+		final int totalFrames
+	) {
+		graphics.blit(
+			RenderPipelines.GUI_TEXTURED,
+			texture,
+			xo + BUBBLE_X,
+			yo + BUBBLE_Y,
+			0.0F,
+			(float) (frameIndex * BUBBLE_H),
+			BUBBLE_W,
+			BUBBLE_H,
+			BUBBLE_W,
+			BUBBLE_H * totalFrames
+		);
 	}
 
 	@Override

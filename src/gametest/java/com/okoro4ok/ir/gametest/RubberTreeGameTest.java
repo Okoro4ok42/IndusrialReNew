@@ -6,8 +6,10 @@ import com.okoro4ok.ir.registry.ModAttachments;
 import com.okoro4ok.ir.registry.ModBlocks;
 import com.okoro4ok.ir.registry.ModItemTags;
 import com.okoro4ok.ir.registry.ModItems;
+import com.okoro4ok.ir.registry.ModSounds;
 import com.okoro4ok.ir.registry.ModWorldgen;
 import com.okoro4ok.ir.world.inventory.CrucibleMenu;
+import com.okoro4ok.ir.world.inventory.SewingTableMenu;
 import com.okoro4ok.ir.world.level.block.CrucibleBlock;
 import com.okoro4ok.ir.world.level.block.CrucibleContent;
 import com.okoro4ok.ir.world.level.block.RubberLeafCarpetBlock;
@@ -15,6 +17,7 @@ import com.okoro4ok.ir.world.level.block.RubberLeavesBlock;
 import com.okoro4ok.ir.world.level.block.RubberSapLogBlock;
 import com.okoro4ok.ir.world.level.block.SewingTableBlock;
 import com.okoro4ok.ir.world.level.block.entity.CrucibleBlockEntity;
+import com.okoro4ok.ir.world.level.block.entity.SewingTableBlockEntity;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -231,8 +234,8 @@ public final class RubberTreeGameTest {
 
 	@GameTest(maxTicks = 10)
 	public void cosmeticAccessoriesPartitionedBySlotTagsAndEquipSimultaneously(final GameTestHelper helper) {
-		if (ModItems.ALL_HATS.size() != 30) {
-			helper.fail("Expected 30 registered cosmetic head items, got " + ModItems.ALL_HATS.size());
+		if (ModItems.ALL_HATS.size() != 82) {
+			helper.fail("Expected 82 registered cosmetic head items, got " + ModItems.ALL_HATS.size());
 		}
 		int glassesCount = 0;
 		int masksCount = 0;
@@ -257,8 +260,8 @@ public final class RubberTreeGameTest {
 				hatsCount++;
 			}
 		}
-		if (glassesCount != 3 || masksCount != 2 || hatsCount != 25) {
-			helper.fail("Expected tag counts glasses=3, masks=2, hats=25, got " + glassesCount + "/" + masksCount + "/" + hatsCount);
+		if (glassesCount != 10 || masksCount != 5 || hatsCount != 67) {
+			helper.fail("Expected tag counts glasses=10, masks=5, hats=67, got " + glassesCount + "/" + masksCount + "/" + hatsCount);
 		}
 
 		Player player = helper.makeMockPlayer(GameType.SURVIVAL);
@@ -407,6 +410,29 @@ public final class RubberTreeGameTest {
 		double maxY = level.getBlockState(tableAbs).getShape(level, tableAbs).max(Direction.Axis.Y);
 		if (maxY <= 1.2) {
 			helper.fail("Expected sewing table shape to include tall spool stand (maxY > 1.2), got " + maxY);
+		}
+		if (!(level.getBlockEntity(tableAbs) instanceof SewingTableBlockEntity sewingBe)) {
+			helper.fail("Expected SewingTableBlockEntity at sewing table position");
+			return;
+		}
+		var rawSewingMenu = sewingBe.createMenu(2, player.getInventory(), player);
+		if (!(rawSewingMenu instanceof SewingTableMenu sewingMenu)) {
+			helper.fail("Expected SewingTableMenu from SewingTableBlockEntity");
+			return;
+		}
+		if (sewingMenu.getSlot(SewingTableMenu.OUTPUT_SLOT).mayPlace(new ItemStack(Items.STRING))) {
+			helper.fail("Expected sewing table output slot to reject manual item placement");
+		}
+		player.getInventory().setItem(3, new ItemStack(Items.STRING, 4));
+		sewingMenu.quickMoveStack(player, SewingTableMenu.CONTAINER_SLOT_COUNT + 27 + 3);
+		if (!sewingBe.getItem(0).is(Items.STRING) || sewingBe.getItem(0).getCount() != 4) {
+			helper.fail("Expected Shift-click to move string into sewing table 3x3 grid slot 0");
+		}
+		if (ModSounds.CRUCIBLE_INGOT_CASTING == null
+			|| ModSounds.CRUCIBLE_BOILING == null
+			|| ModSounds.SEWING_TABLE_WORKING == null
+			|| ModSounds.SEWING_TABLE_STOP_WORKING == null) {
+			helper.fail("Expected all 4 machine sound events to be registered");
 		}
 		helper.succeed();
 	}

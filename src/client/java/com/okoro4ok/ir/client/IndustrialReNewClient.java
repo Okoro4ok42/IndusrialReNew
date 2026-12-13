@@ -3,8 +3,10 @@ package com.okoro4ok.ir.client;
 import com.okoro4ok.ir.IndustrialReNew;
 import com.okoro4ok.ir.client.cosmetic.CosmeticHeadLayer;
 import com.okoro4ok.ir.client.gui.CrucibleScreen;
+import com.okoro4ok.ir.client.gui.SewingTableScreen;
 import com.okoro4ok.ir.client.hat.SomieItemModel;
 import com.okoro4ok.ir.client.inventory.ExpandableInventoryController;
+import com.okoro4ok.ir.client.particle.RubberLeavesParticle;
 import com.okoro4ok.ir.cosmetic.CosmeticSlot;
 import com.okoro4ok.ir.registry.ModBlocks;
 import com.okoro4ok.ir.registry.ModEntities;
@@ -22,7 +24,6 @@ import net.minecraft.client.color.block.BlockTintSource;
 import net.minecraft.client.gui.screens.MenuScreens;
 import net.minecraft.client.model.geom.ModelLayerLocation;
 import net.minecraft.client.model.object.boat.BoatModel;
-import net.minecraft.client.particle.FallingLeavesParticle;
 import net.minecraft.client.renderer.entity.BoatRenderer;
 import net.minecraft.client.renderer.entity.EntityRenderers;
 import net.minecraft.client.renderer.entity.player.AvatarRenderer;
@@ -46,8 +47,9 @@ public class IndustrialReNewClient implements ClientModInitializer {
 		ModelLayerRegistry.registerModelLayer(RUBBER_CHEST_BOAT_LAYER, BoatModel::createChestBoatModel);
 		EntityRenderers.register(ModEntities.RUBBER_BOAT, context -> new BoatRenderer(context, RUBBER_BOAT_LAYER));
 		EntityRenderers.register(ModEntities.RUBBER_CHEST_BOAT, context -> new BoatRenderer(context, RUBBER_CHEST_BOAT_LAYER));
-		ParticleProviderRegistry.getInstance().register(ModParticles.RUBBER_LEAVES, FallingLeavesParticle.PaleOakProvider::new);
+		ParticleProviderRegistry.getInstance().register(ModParticles.RUBBER_LEAVES, RubberLeavesParticle.Provider::new);
 		MenuScreens.register(ModMenus.CRUCIBLE, CrucibleScreen::new);
+		MenuScreens.register(ModMenus.SEWING_TABLE, SewingTableScreen::new);
 		BlockColorRegistry.register(
 			List.of(new BlockTintSource() {
 				@Override
