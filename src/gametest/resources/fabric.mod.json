@@ -9,7 +9,8 @@
 			"com.okoro4ok.ir.gametest.SiliconeStickinessGameTest",
 			"com.okoro4ok.ir.gametest.RubberTreeGameTest",
 			"com.okoro4ok.ir.gametest.PlumbingGameTest",
-			"com.okoro4ok.ir.gametest.CrittersGameTest"
+			"com.okoro4ok.ir.gametest.CrittersGameTest",
+			"com.okoro4ok.ir.gametest.MetalsGameTest"
 		]
 	},
 	"depends": {
