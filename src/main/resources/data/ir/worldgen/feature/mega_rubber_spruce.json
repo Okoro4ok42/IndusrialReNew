@@ -8,10 +8,11 @@
     }
   },
   "trunk_placer": {
-    "type": "minecraft:giant_trunk_placer",
-    "base_height": 13,
-    "height_rand_a": 2,
-    "height_rand_b": 14
+    "type": "ir:rubber_sequoia_trunk_placer",
+    "base_height": 14,
+    "height_rand_a": 3,
+    "height_rand_b": 4,
+    "shape": "mega_spruce"
   },
   "foliage_provider": {
     "id": "ir:rubber_leaves",
@@ -22,14 +23,9 @@
     }
   },
   "foliage_placer": {
-    "type": "minecraft:mega_pine_foliage_placer",
-    "radius": 0,
-    "offset": 0,
-    "crown_height": {
-      "type": "minecraft:uniform",
-      "min_inclusive": 13,
-      "max_inclusive": 17
-    }
+    "type": "ir:rubber_foliage_placer",
+    "radius": 2,
+    "offset": 0
   },
   "minimum_size": {
     "type": "minecraft:two_layers_feature_size",

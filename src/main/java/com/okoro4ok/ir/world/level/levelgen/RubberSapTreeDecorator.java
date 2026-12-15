@@ -13,6 +13,7 @@ import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.block.RotatedPillarBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.feature.treedecorators.TreeDecorator;
 import net.minecraft.world.level.levelgen.feature.treedecorators.TreeDecoratorType;
@@ -61,7 +62,11 @@ public class RubberSapTreeDecorator extends TreeDecorator {
 
 		List<BlockPos> candidates = new ArrayList<>();
 		for (BlockPos pos : logs) {
-			if (pos.getY() < maxY && !outwardDirections(pos, logSet).isEmpty()) {
+			boolean verticalTrunk = context.checkBlock(
+				pos,
+				state -> state.getOptionalValue(RotatedPillarBlock.AXIS).orElse(Direction.Axis.Z) == Direction.Axis.Y
+			);
+			if (verticalTrunk && pos.getY() < maxY && !outwardDirections(pos, logSet).isEmpty()) {
 				candidates.add(pos);
 			}
 		}

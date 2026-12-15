@@ -10,7 +10,7 @@ import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 
 /**
- * Renders the player's equipped glasses, mask, and hat simultaneously on their head.
+ * Renders the player's equipped glasses, mask, ears, and hat simultaneously on their head.
  */
 public final class CosmeticHeadLayer extends RenderLayer<AvatarRenderState, PlayerModel> {
 	public CosmeticHeadLayer(final RenderLayerParent<AvatarRenderState, PlayerModel> renderer) {
@@ -42,6 +42,9 @@ public final class CosmeticHeadLayer extends RenderLayer<AvatarRenderState, Play
 		}
 		if (!data.mask.isEmpty()) {
 			data.mask.submit(poseStack, submitNodeCollector, lightCoords, OverlayTexture.NO_OVERLAY, state.outlineColor);
+		}
+		if (!data.ears.isEmpty()) {
+			data.ears.submit(poseStack, submitNodeCollector, lightCoords, OverlayTexture.NO_OVERLAY, state.outlineColor);
 		}
 		if (!data.hat.isEmpty()) {
 			data.hat.submit(poseStack, submitNodeCollector, lightCoords, OverlayTexture.NO_OVERLAY, state.outlineColor);

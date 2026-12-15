@@ -20,7 +20,7 @@ public class SewingTableMenu extends AbstractContainerMenu {
 	public static final int INPUT_SLOT_COUNT = GRID_SIZE * GRID_SIZE;
 	public static final int OUTPUT_SLOT = INPUT_SLOT_COUNT;
 	public static final int CONTAINER_SLOT_COUNT = INPUT_SLOT_COUNT + 1;
-	public static final int DATA_COUNT = 2;
+	public static final int DATA_COUNT = 3;
 
 	private static final int INV_START = CONTAINER_SLOT_COUNT;
 	private static final int HOTBAR_START = INV_START + 27;
@@ -75,6 +75,14 @@ public class SewingTableMenu extends AbstractContainerMenu {
 
 	public int getMaxProgress() {
 		return Math.max(1, this.data.get(1));
+	}
+
+	public boolean isWorking() {
+		return this.data.get(2) != 0;
+	}
+
+	public boolean isForContainer(final Container target) {
+		return this.container == target;
 	}
 
 	@Override

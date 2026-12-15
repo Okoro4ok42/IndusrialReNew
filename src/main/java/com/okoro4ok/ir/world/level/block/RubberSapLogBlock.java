@@ -1,6 +1,7 @@
 package com.okoro4ok.ir.world.level.block;
 
 import net.minecraft.core.Direction;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Mirror;
@@ -26,7 +27,12 @@ public class RubberSapLogBlock extends Block {
 
 	@Override
 	public BlockState getStateForPlacement(final BlockPlaceContext context) {
-		return this.defaultBlockState().setValue(FACING, context.getHorizontalDirection().getOpposite());
+		RandomSource random = context.getLevel().getRandom();
+		Direction facing = Direction.Plane.HORIZONTAL.getRandomDirection(random);
+		int variant = 1 + random.nextInt(4);
+		return this.defaultBlockState()
+			.setValue(FACING, facing)
+			.setValue(VARIANT, variant);
 	}
 
 	@Override

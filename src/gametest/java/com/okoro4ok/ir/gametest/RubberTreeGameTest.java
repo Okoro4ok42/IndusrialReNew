@@ -1,5 +1,6 @@
 package com.okoro4ok.ir.gametest;
 
+import com.mojang.serialization.JsonOps;
 import com.okoro4ok.ir.cosmetic.CosmeticEquipmentData;
 import com.okoro4ok.ir.cosmetic.CosmeticSlotType;
 import com.okoro4ok.ir.registry.ModAttachments;
@@ -18,6 +19,9 @@ import com.okoro4ok.ir.world.level.block.RubberSapLogBlock;
 import com.okoro4ok.ir.world.level.block.SewingTableBlock;
 import com.okoro4ok.ir.world.level.block.entity.CrucibleBlockEntity;
 import com.okoro4ok.ir.world.level.block.entity.SewingTableBlockEntity;
+import com.okoro4ok.ir.world.level.block.entity.SewingTableRecipes;
+import java.util.HashSet;
+import java.util.Set;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -25,6 +29,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.effect.MobEffects;
@@ -38,6 +43,7 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.context.DirectionalPlaceContext;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
@@ -45,6 +51,8 @@ import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.RotatedPillarBlock;
+import net.minecraft.world.level.block.SaplingBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.GenerationStep;
 import net.minecraft.world.level.levelgen.feature.Feature;
@@ -73,11 +81,17 @@ public final class RubberTreeGameTest {
 		}
 
 		TreeStats stats = scanTree(helper, 13, 36, 13);
-		if (stats.totalLogs < 5) {
-			helper.fail("Expected single rubber tree to have at least 5 trunk logs, got " + stats.totalLogs);
+		if (stats.totalLogs < 8) {
+			helper.fail("Expected single rubber tree to have at least 8 logs, got " + stats.totalLogs);
+		}
+		if (stats.branchLogs == 0) {
+			helper.fail("Expected single rubber tree to grow horizontal sequoia branches");
 		}
 		if (stats.sapLogs < 1 || stats.sapLogs > 3) {
 			helper.fail("Expected single rubber tree to have 1..3 sap logs, got " + stats.sapLogs);
+		}
+		if (stats.inwardFacingSapLogs > 0) {
+			helper.fail("Expected single rubber tree sap logs to face outward, got inward=" + stats.inwardFacingSapLogs);
 		}
 		if (stats.leaves == 0) {
 			helper.fail("Expected single rubber tree to have rubber leaves");
@@ -86,6 +100,42 @@ public final class RubberTreeGameTest {
 			helper.fail("Expected single rubber tree trunk to be 1x1");
 		}
 
+		helper.succeed();
+	}
+
+	@GameTest(maxTicks = 10)
+	public void sapLogPlacementRandomizesFacingAndVariant(final GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		BlockPos placeAbs = helper.absolutePos(new BlockPos(1, 1, 1));
+		Set<Direction> facings = new HashSet<>();
+		Set<Integer> variants = new HashSet<>();
+		ItemStack stack = new ItemStack(ModItems.RUBBER_LOG_SAP);
+
+		for (int i = 0; i < 40; i++) {
+			DirectionalPlaceContext ctx = new DirectionalPlaceContext(level, placeAbs, Direction.NORTH, stack, Direction.UP);
+			BlockState placed = ModBlocks.RUBBER_LOG_SAP.getStateForPlacement(ctx);
+			if (placed == null) {
+				helper.fail("Expected non-null placement state for RUBBER_LOG_SAP");
+				return;
+			}
+			facings.add(placed.getValue(RubberSapLogBlock.FACING));
+			variants.add(placed.getValue(RubberSapLogBlock.VARIANT));
+		}
+
+		if (facings.size() < 2) {
+			helper.fail("Expected randomized horizontal facing on RUBBER_LOG_SAP placement, got " + facings);
+		}
+		if (variants.size() < 2) {
+			helper.fail("Expected randomized resin variant (1..4) on RUBBER_LOG_SAP placement, got " + variants);
+		}
+		helper.succeed();
+	}
+
+	@GameTest(structure = "ir-gametest:tree_13x36x13", maxTicks = 20)
+	public void diagonalRubberSaplingsGrowMediumBranchedTreeBothDiagonals(final GameTestHelper helper) {
+		verifyDiagonalTree(helper, new BlockPos(5, 1, 5), new BlockPos(6, 1, 6), 111L);
+		clearVolume(helper, 13, 36, 13);
+		verifyDiagonalTree(helper, new BlockPos(6, 1, 5), new BlockPos(5, 1, 6), 222L);
 		helper.succeed();
 	}
 
@@ -234,12 +284,13 @@ public final class RubberTreeGameTest {
 
 	@GameTest(maxTicks = 10)
 	public void cosmeticAccessoriesPartitionedBySlotTagsAndEquipSimultaneously(final GameTestHelper helper) {
-		if (ModItems.ALL_HATS.size() != 82) {
-			helper.fail("Expected 82 registered cosmetic head items, got " + ModItems.ALL_HATS.size());
+		if (ModItems.ALL_HATS.size() != 80) {
+			helper.fail("Expected 80 registered cosmetic head items, got " + ModItems.ALL_HATS.size());
 		}
 		int glassesCount = 0;
 		int masksCount = 0;
 		int hatsCount = 0;
+		int earsCount = 0;
 		for (Item item : ModItems.ALL_HATS) {
 			ItemStack stack = new ItemStack(item);
 			if (stack.getMaxStackSize() != 1) {
@@ -248,7 +299,8 @@ public final class RubberTreeGameTest {
 			boolean isGlasses = stack.is(ModItemTags.GLASSES);
 			boolean isMask = stack.is(ModItemTags.MASKS);
 			boolean isHat = stack.is(ModItemTags.HATS);
-			int matchCount = (isGlasses ? 1 : 0) + (isMask ? 1 : 0) + (isHat ? 1 : 0);
+			boolean isEars = stack.is(ModItemTags.EARS);
+			int matchCount = (isGlasses ? 1 : 0) + (isMask ? 1 : 0) + (isHat ? 1 : 0) + (isEars ? 1 : 0);
 			if (matchCount != 1) {
 				helper.fail("Expected accessory " + item + " to belong to exactly one cosmetic tag, matched " + matchCount);
 			}
@@ -256,12 +308,34 @@ public final class RubberTreeGameTest {
 				glassesCount++;
 			} else if (isMask) {
 				masksCount++;
+			} else if (isEars) {
+				earsCount++;
 			} else {
 				hatsCount++;
 			}
 		}
-		if (glassesCount != 10 || masksCount != 5 || hatsCount != 67) {
-			helper.fail("Expected tag counts glasses=10, masks=5, hats=67, got " + glassesCount + "/" + masksCount + "/" + hatsCount);
+		if (glassesCount != 9 || masksCount != 7 || hatsCount != 59 || earsCount != 5) {
+			helper.fail("Expected tag counts glasses=9, masks=7, hats=59, ears=5, got " + glassesCount + "/" + masksCount + "/" + hatsCount + "/" + earsCount);
+		}
+		for (Item item : ModItems.HATS) {
+			if (!new ItemStack(item).is(ModItemTags.HATS)) {
+				helper.fail("Expected ModItems.HATS item " + item + " to have tag ir:hats");
+			}
+		}
+		for (Item item : ModItems.EARS) {
+			if (!new ItemStack(item).is(ModItemTags.EARS)) {
+				helper.fail("Expected ModItems.EARS item " + item + " to have tag ir:ears");
+			}
+		}
+		for (Item item : ModItems.MASKS) {
+			if (!new ItemStack(item).is(ModItemTags.MASKS)) {
+				helper.fail("Expected ModItems.MASKS item " + item + " to have tag ir:masks");
+			}
+		}
+		for (Item item : ModItems.GLASSES) {
+			if (!new ItemStack(item).is(ModItemTags.GLASSES)) {
+				helper.fail("Expected ModItems.GLASSES item " + item + " to have tag ir:glasses");
+			}
 		}
 
 		Player player = helper.makeMockPlayer(GameType.SURVIVAL);
@@ -269,53 +343,78 @@ public final class RubberTreeGameTest {
 		Slot glassesSlot = menu.getSlot(CosmeticSlotType.GLASSES.menuSlotIndex());
 		Slot hatSlot = menu.getSlot(CosmeticSlotType.HAT.menuSlotIndex());
 		Slot maskSlot = menu.getSlot(CosmeticSlotType.MASK.menuSlotIndex());
+		Slot earsSlot = menu.getSlot(CosmeticSlotType.EARS.menuSlotIndex());
 
 		// Verify strict slot filtering
-		ItemStack glasses = new ItemStack(ModItems.MLG_GLASSES);
+		ItemStack glasses = new ItemStack(ModItems.SUNGLASSES);
 		ItemStack mask = new ItemStack(ModItems.RESPIRATOR);
 		ItemStack hat = new ItemStack(ModItems.SOMIE);
-		if (!glassesSlot.mayPlace(glasses) || hatSlot.mayPlace(glasses) || maskSlot.mayPlace(glasses)) {
-			helper.fail("Expected MLG glasses to fit only in glasses slot");
+		ItemStack ears = new ItemStack(ModItems.NEKO_EARS);
+		if (!glassesSlot.mayPlace(glasses) || hatSlot.mayPlace(glasses) || maskSlot.mayPlace(glasses) || earsSlot.mayPlace(glasses)) {
+			helper.fail("Expected sunglasses to fit only in glasses slot");
 		}
 		if (!glassesSlot.mayPlace(new ItemStack(ModItems.DISGUISE_HAT)) || !glassesSlot.mayPlace(new ItemStack(ModItems.NECOARC_EYES))) {
 			helper.fail("Expected disguise glasses and necoarc eyes to fit in glasses slot");
 		}
-		if (!maskSlot.mayPlace(mask) || glassesSlot.mayPlace(mask) || hatSlot.mayPlace(mask)) {
+		if (!maskSlot.mayPlace(mask) || glassesSlot.mayPlace(mask) || hatSlot.mayPlace(mask) || earsSlot.mayPlace(mask)) {
 			helper.fail("Expected respirator to fit only in mask slot");
 		}
-		if (!maskSlot.mayPlace(new ItemStack(ModItems.CIGARETTE_HAT))) {
-			helper.fail("Expected cigarette to fit in mask slot");
+		if (!maskSlot.mayPlace(new ItemStack(ModItems.CIGARETTE_HAT)) || !maskSlot.mayPlace(new ItemStack(ModItems.BEEKEEPER_MASK))) {
+			helper.fail("Expected cigarette and beekeeper mask to fit in mask slot");
 		}
-		if (!hatSlot.mayPlace(hat) || glassesSlot.mayPlace(hat) || maskSlot.mayPlace(hat)) {
+		if (!hatSlot.mayPlace(hat) || glassesSlot.mayPlace(hat) || maskSlot.mayPlace(hat) || earsSlot.mayPlace(hat)) {
 			helper.fail("Expected somie hat to fit only in hat slot");
 		}
+		ItemStack chemicalRespirator = new ItemStack(ModItems.CHEMICAL_RESPIRATOR);
+		if (!hatSlot.mayPlace(chemicalRespirator) || glassesSlot.mayPlace(chemicalRespirator) || maskSlot.mayPlace(chemicalRespirator) || earsSlot.mayPlace(chemicalRespirator)) {
+			helper.fail("Expected chemical respirator to fit only in hat slot");
+		}
+		if (!earsSlot.mayPlace(ears) || glassesSlot.mayPlace(ears) || maskSlot.mayPlace(ears) || hatSlot.mayPlace(ears)) {
+			helper.fail("Expected neko ears to fit only in ears slot");
+		}
 
-		// Equip vanilla helmet + glasses + mask + hat simultaneously (via Shift-click for cosmetics)
+		// Equip vanilla helmet + glasses + mask + hat + ears simultaneously (via Shift-click for cosmetics)
 		player.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.DIAMOND_HELMET));
 		player.getInventory().setItem(0, glasses.copy());
 		player.getInventory().setItem(1, mask.copy());
 		player.getInventory().setItem(2, hat.copy());
+		player.getInventory().setItem(3, ears.copy());
 		menu.quickMoveStack(player, InventoryMenu.USE_ROW_SLOT_START);
 		menu.quickMoveStack(player, InventoryMenu.USE_ROW_SLOT_START + 1);
 		menu.quickMoveStack(player, InventoryMenu.USE_ROW_SLOT_START + 2);
+		menu.quickMoveStack(player, InventoryMenu.USE_ROW_SLOT_START + 3);
 
 		CosmeticEquipmentData equipped = ModAttachments.getCosmeticEquipment(player);
 		if (!player.getItemBySlot(EquipmentSlot.HEAD).is(Items.DIAMOND_HELMET)) {
 			helper.fail("Expected vanilla diamond helmet to stay equipped in HEAD slot");
 		}
-		if (!equipped.glasses().is(ModItems.MLG_GLASSES)
+		if (!equipped.glasses().is(ModItems.SUNGLASSES)
 			|| !equipped.mask().is(ModItems.RESPIRATOR)
-			|| !equipped.hat().is(ModItems.SOMIE)) {
-			helper.fail("Expected glasses + mask + hat all equipped simultaneously, got " + equipped);
+			|| !equipped.hat().is(ModItems.SOMIE)
+			|| !equipped.ears().is(ModItems.NEKO_EARS)) {
+			helper.fail("Expected glasses + mask + hat + ears all equipped simultaneously, got " + equipped);
 		}
 		if (!equipped.hasHat()) {
 			helper.fail("Expected equipped.hasHat() to be true when hat slot is occupied");
 		}
 
-		// Shift-click hat back out to inventory
+		// Verify CosmeticEquipmentData Codec persistence round-trip for all 4 slots
+		var encoded = CosmeticEquipmentData.CODEC.encodeStart(JsonOps.INSTANCE, equipped).getOrThrow();
+		CosmeticEquipmentData decoded = CosmeticEquipmentData.CODEC.parse(JsonOps.INSTANCE, encoded).getOrThrow();
+		if (!ItemStack.isSameItemSameComponents(decoded.glasses(), equipped.glasses())
+			|| !ItemStack.isSameItemSameComponents(decoded.mask(), equipped.mask())
+			|| !ItemStack.isSameItemSameComponents(decoded.hat(), equipped.hat())
+			|| !ItemStack.isSameItemSameComponents(decoded.ears(), equipped.ears())) {
+			helper.fail("Expected CosmeticEquipmentData CODEC round-trip to preserve all 4 slots");
+		}
+
+		// Shift-click hat, mask, and ears back out to inventory
 		menu.quickMoveStack(player, CosmeticSlotType.HAT.menuSlotIndex());
-		if (ModAttachments.getCosmeticEquipment(player).hasHat()) {
-			helper.fail("Expected Shift-clicking hat slot to unequip hat");
+		menu.quickMoveStack(player, CosmeticSlotType.MASK.menuSlotIndex());
+		menu.quickMoveStack(player, CosmeticSlotType.EARS.menuSlotIndex());
+		CosmeticEquipmentData afterUnequip = ModAttachments.getCosmeticEquipment(player);
+		if (afterUnequip.hasHat() || !afterUnequip.mask().isEmpty() || !afterUnequip.ears().isEmpty()) {
+			helper.fail("Expected Shift-clicking hat/mask/ears slots to unequip them, got " + afterUnequip);
 		}
 		helper.succeed();
 	}
@@ -526,6 +625,9 @@ public final class RubberTreeGameTest {
 		if (stats.maxTrunkY < 13) {
 			helper.fail("Expected mega rubber tree height >= 13, got maxTrunkY=" + stats.maxTrunkY);
 		}
+		if (stats.branchLogs == 0) {
+			helper.fail("Expected mega rubber tree to have horizontal sequoia branches");
+		}
 		if (stats.sapLogs < 8 || stats.sapLogs > 18) {
 			helper.fail("Expected mega rubber tree to have 8..18 sap logs, got " + stats.sapLogs);
 		}
@@ -535,6 +637,137 @@ public final class RubberTreeGameTest {
 		if (stats.leaves == 0) {
 			helper.fail("Expected mega rubber tree to have rubber leaves");
 		}
+	}
+
+	private static void verifyDiagonalTree(
+		final GameTestHelper helper,
+		final BlockPos saplingA,
+		final BlockPos saplingB,
+		final long seed
+	) {
+		prepareDirtPad(helper, 6, 6, 4);
+		BlockState readySapling = ModBlocks.RUBBER_SAPLING.defaultBlockState().setValue(SaplingBlock.STAGE, 1);
+		helper.setBlock(saplingA, readySapling);
+		helper.setBlock(saplingB, readySapling);
+
+		ServerLevel level = helper.getLevel();
+		((SaplingBlock) ModBlocks.RUBBER_SAPLING).advanceTree(level, helper.absolutePos(saplingA), readySapling, RandomSource.create(seed));
+
+		if (!isTrunkLog(helper.getBlockState(saplingA)) || !isTrunkLog(helper.getBlockState(saplingB))) {
+			helper.fail("Expected both diagonal sapling positions " + saplingA + " and " + saplingB + " to become trunk logs");
+		}
+
+		TreeStats stats = scanTree(helper, 13, 36, 13);
+		if (stats.maxTrunkY < 13) {
+			helper.fail("Expected medium diagonal rubber tree height >= 13, got maxTrunkY=" + stats.maxTrunkY);
+		}
+		if (stats.branchLogs == 0) {
+			helper.fail("Expected medium diagonal rubber tree to have horizontal branches");
+		}
+		if (stats.sapLogs < 3 || stats.sapLogs > 6) {
+			helper.fail("Expected medium diagonal rubber tree to have 3..6 sap logs, got " + stats.sapLogs);
+		}
+		if (stats.inwardFacingSapLogs > 0) {
+			helper.fail("Expected diagonal rubber tree sap logs to face outward, got inward=" + stats.inwardFacingSapLogs);
+		}
+		if (stats.leaves == 0) {
+			helper.fail("Expected medium diagonal rubber tree to have leaves");
+		}
+	}
+
+	@GameTest(maxTicks = 10)
+	public void sewingTableCoversAllCosmeticsAndCraftsAndTogglesWorkingState(final GameTestHelper helper) {
+		Set<Item> craftable = new HashSet<>();
+		for (SewingTableRecipes.Recipe recipe : SewingTableRecipes.allRecipes()) {
+			craftable.add(recipe.resultItem());
+		}
+		for (Item item : ModItems.ALL_HATS) {
+			if (!craftable.contains(item)) {
+				helper.fail("Missing SewingTable recipe for cosmetic item " + item);
+			}
+		}
+
+		BlockPos tableRel = new BlockPos(1, 1, 1);
+		BlockPos tableAbs = helper.absolutePos(tableRel);
+		helper.setBlock(tableRel, ModBlocks.SEWING_TABLE.defaultBlockState().setValue(SewingTableBlock.FACING, Direction.NORTH));
+		ServerLevel level = helper.getLevel();
+		if (!(level.getBlockEntity(tableAbs) instanceof SewingTableBlockEntity sewingBe)) {
+			helper.fail("Expected SewingTableBlockEntity");
+			return;
+		}
+
+		// Verify all 80 recipes match uniquely without pattern collisions
+		for (SewingTableRecipes.Recipe recipe : SewingTableRecipes.allRecipes()) {
+			sewingBe.clearContent();
+			for (int y = 0; y < recipe.height(); y++) {
+				for (int x = 0; x < recipe.width(); x++) {
+					Item ing = recipe.at(x, y);
+					if (ing != null) {
+						sewingBe.setItem(y * SewingTableMenu.GRID_SIZE + x, new ItemStack(ing));
+					}
+				}
+			}
+			SewingTableRecipes.Match match = SewingTableRecipes.findMatch(sewingBe);
+			if (match == null || match.recipe().resultItem() != recipe.resultItem()) {
+				helper.fail("Recipe collision or mismatch for " + recipe.resultItem() + ", got " + (match != null ? match.recipe().resultItem() : "null"));
+			}
+		}
+		sewingBe.clearContent();
+
+		// Opening the sewing table GUI with empty grid activates WORKING state (spinning spools + working sound)
+		ServerPlayer player = helper.makeMockServerPlayerInLevel();
+		player.setPos(tableAbs.getX() + 0.5, tableAbs.getY(), tableAbs.getZ() + 1.5);
+		player.openMenu(sewingBe);
+		SewingTableBlockEntity.serverTick(level, tableAbs, level.getBlockState(tableAbs), sewingBe);
+		if (!level.getBlockState(tableAbs).getValue(SewingTableBlock.WORKING)) {
+			helper.fail("Expected SewingTableBlock.WORKING=true while player is in the GUI");
+		}
+		if (!sewingBe.shouldPlayWorkingSound()) {
+			helper.fail("Expected SewingTable working sound active while player is in the GUI");
+		}
+		player.closeContainer();
+		SewingTableBlockEntity.serverTick(level, tableAbs, level.getBlockState(tableAbs), sewingBe);
+		if (level.getBlockState(tableAbs).getValue(SewingTableBlock.WORKING)) {
+			helper.fail("Expected SewingTableBlock.WORKING=false after player closes empty GUI");
+		}
+		if (sewingBe.shouldPlayWorkingSound()) {
+			helper.fail("Expected SewingTable working sound stopped immediately after closing GUI");
+		}
+
+		// Craft Chemical Respirator from 3x3 recipe
+		sewingBe.setItem(0, new ItemStack(ModItems.BRASS_SHEET));
+		sewingBe.setItem(1, new ItemStack(Items.GLASS_PANE));
+		sewingBe.setItem(2, new ItemStack(ModItems.BRASS_SHEET));
+		sewingBe.setItem(3, new ItemStack(ModItems.SILICONE));
+		sewingBe.setItem(4, new ItemStack(Items.CHARCOAL));
+		sewingBe.setItem(5, new ItemStack(ModItems.SILICONE));
+		sewingBe.setItem(6, new ItemStack(Items.LEATHER));
+		sewingBe.setItem(7, new ItemStack(Items.STRING));
+		sewingBe.setItem(8, new ItemStack(Items.LEATHER));
+		for (int tick = 0; tick < SewingTableRecipes.DEFAULT_SEW_TIME; tick++) {
+			SewingTableBlockEntity.serverTick(level, tableAbs, level.getBlockState(tableAbs), sewingBe);
+		}
+		if (!sewingBe.getItem(SewingTableMenu.OUTPUT_SLOT).is(ModItems.CHEMICAL_RESPIRATOR)) {
+			helper.fail("Expected Chemical Respirator in output slot after crafting, got " + sewingBe.getItem(SewingTableMenu.OUTPUT_SLOT));
+		}
+		if (sewingBe.shouldPlayWorkingSound()) {
+			helper.fail("Expected SewingTable working sound stopped immediately after crafting completes");
+		}
+
+		// Craft Cheese Slice to verify bucket crafting remainder leaves empty bucket
+		sewingBe.clearContent();
+		sewingBe.setItem(0, new ItemStack(Items.MILK_BUCKET));
+		sewingBe.setItem(1, new ItemStack(Items.DYE.yellow()));
+		for (int tick = 0; tick < SewingTableRecipes.DEFAULT_SEW_TIME; tick++) {
+			SewingTableBlockEntity.serverTick(level, tableAbs, level.getBlockState(tableAbs), sewingBe);
+		}
+		if (!sewingBe.getItem(SewingTableMenu.OUTPUT_SLOT).is(ModItems.CHEESE_SLICE)) {
+			helper.fail("Expected Cheese Slice in output slot");
+		}
+		if (!sewingBe.getItem(0).is(Items.BUCKET)) {
+			helper.fail("Expected empty bucket remainder in slot 0, got " + sewingBe.getItem(0));
+		}
+		helper.succeed();
 	}
 
 	private static void prepareDirtPad(final GameTestHelper helper, final int centerX, final int centerZ, final int radius) {
@@ -557,6 +790,7 @@ public final class RubberTreeGameTest {
 
 	private static TreeStats scanTree(final GameTestHelper helper, final int sizeX, final int sizeY, final int sizeZ) {
 		int totalLogs = 0;
+		int branchLogs = 0;
 		int sapLogs = 0;
 		int inwardFacingSapLogs = 0;
 		int leaves = 0;
@@ -570,6 +804,9 @@ public final class RubberTreeGameTest {
 					if (state.is(ModBlocks.RUBBER_LOG)) {
 						totalLogs++;
 						maxTrunkY = Math.max(maxTrunkY, y);
+						if (state.getValue(RotatedPillarBlock.AXIS) != Direction.Axis.Y) {
+							branchLogs++;
+						}
 					} else if (state.is(ModBlocks.RUBBER_LOG_SAP)) {
 						totalLogs++;
 						sapLogs++;
@@ -586,13 +823,13 @@ public final class RubberTreeGameTest {
 			}
 		}
 
-		return new TreeStats(totalLogs, sapLogs, inwardFacingSapLogs, leaves, maxTrunkY);
+		return new TreeStats(totalLogs, branchLogs, sapLogs, inwardFacingSapLogs, leaves, maxTrunkY);
 	}
 
 	private static boolean isTrunkLog(final BlockState state) {
 		return state.is(ModBlocks.RUBBER_LOG) || state.is(ModBlocks.RUBBER_LOG_SAP);
 	}
 
-	private record TreeStats(int totalLogs, int sapLogs, int inwardFacingSapLogs, int leaves, int maxTrunkY) {
+	private record TreeStats(int totalLogs, int branchLogs, int sapLogs, int inwardFacingSapLogs, int leaves, int maxTrunkY) {
 	}
 }

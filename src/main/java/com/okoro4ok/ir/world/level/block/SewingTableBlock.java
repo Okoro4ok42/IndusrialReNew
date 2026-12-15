@@ -23,6 +23,7 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
@@ -33,6 +34,8 @@ import org.jspecify.annotations.Nullable;
  * Tailoring / sewing table workstation block with 3x3 crafting grid GUI and directional tabletop + spool-stand hitbox.
  */
 public class SewingTableBlock extends HorizontalDirectionalBlock implements EntityBlock {
+	public static final BooleanProperty WORKING = BooleanProperty.create("working");
+
 	private static final VoxelShape TABLE_BASE = Shapes.or(
 		Block.box(0.0, 7.25, 0.0, 16.0, 12.0, 16.0),
 		Block.box(1.0, 0.0, 1.0, 3.0, 10.5, 3.0),
@@ -51,7 +54,7 @@ public class SewingTableBlock extends HorizontalDirectionalBlock implements Enti
 
 	public SewingTableBlock(final BlockBehaviour.Properties properties) {
 		super(properties);
-		this.registerDefaultState(this.stateDefinition.any().setValue(FACING, Direction.NORTH));
+		this.registerDefaultState(this.stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(WORKING, false));
 	}
 
 	@Override
@@ -80,8 +83,11 @@ public class SewingTableBlock extends HorizontalDirectionalBlock implements Enti
 		final BlockState state,
 		final BlockEntityType<T> blockEntityType
 	) {
-		if (level.isClientSide() || blockEntityType != ModBlockEntities.SEWING_TABLE) {
+		if (blockEntityType != ModBlockEntities.SEWING_TABLE) {
 			return null;
+		}
+		if (level.isClientSide()) {
+			return (lvl, pos, blockState, be) -> SewingTableBlockEntity.clientTick(lvl, pos, blockState, (SewingTableBlockEntity) be);
 		}
 		return (lvl, pos, blockState, be) -> SewingTableBlockEntity.serverTick(lvl, pos, blockState, (SewingTableBlockEntity) be);
 	}
@@ -122,6 +128,6 @@ public class SewingTableBlock extends HorizontalDirectionalBlock implements Enti
 
 	@Override
 	protected void createBlockStateDefinition(final StateDefinition.Builder<Block, BlockState> builder) {
-		builder.add(FACING);
+		builder.add(FACING, WORKING);
 	}
 }

@@ -12,7 +12,8 @@ import org.jspecify.annotations.Nullable;
 public enum CosmeticSlotType {
 	GLASSES(0, 46, 77, 8, ModItemTags.GLASSES),
 	HAT(1, 47, 96, 8, ModItemTags.HATS),
-	MASK(2, 48, 96, 8, ModItemTags.MASKS);
+	MASK(2, 48, 77, 8, ModItemTags.MASKS),
+	EARS(3, 49, 96, 8, ModItemTags.EARS);
 
 	public static final int SLOT_COUNT = values().length;
 

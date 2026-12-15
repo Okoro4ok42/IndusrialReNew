@@ -13,7 +13,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 
 /**
- * Wearable cosmetic item (glasses, mask, or hat) that equips directly into its matching cosmetic slot on right-click.
+ * Wearable cosmetic item (glasses, mask, hat, or ears) that equips directly into its matching cosmetic slot on right-click.
  */
 public class CosmeticAccessoryItem extends Item {
 	public CosmeticAccessoryItem(final Properties properties) {

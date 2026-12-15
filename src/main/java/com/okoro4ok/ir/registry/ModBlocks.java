@@ -8,6 +8,7 @@ import com.okoro4ok.ir.world.level.block.PlacerBlock;
 import com.okoro4ok.ir.world.level.block.RubberLeafCarpetBlock;
 import com.okoro4ok.ir.world.level.block.RubberLeavesBlock;
 import com.okoro4ok.ir.world.level.block.RubberSapLogBlock;
+import com.okoro4ok.ir.world.level.block.RubberSaplingBlock;
 import com.okoro4ok.ir.world.level.block.SewingTableBlock;
 import com.okoro4ok.ir.world.level.block.SpigotBlock;
 import java.util.function.Function;
@@ -204,7 +205,7 @@ public final class ModBlocks {
 
 	public static final Block RUBBER_SAPLING = register(
 		"rubber_sapling",
-		properties -> new SaplingBlock(ModWorldgen.RUBBER_TREE_GROWER, properties),
+		properties -> new RubberSaplingBlock(ModWorldgen.RUBBER_TREE_GROWER, properties),
 		BlockBehaviour.Properties.of()
 			.mapColor(MapColor.PLANT)
 			.noCollision()

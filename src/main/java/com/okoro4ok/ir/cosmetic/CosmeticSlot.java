@@ -9,7 +9,7 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * Inventory slot for a specific cosmetic accessory type (glasses, hat, or mask).
+ * Inventory slot for a specific cosmetic accessory type (glasses, mask, hat, or ears).
  * On the server it is always active; on the client its visibility follows the expanded inventory panel state.
  */
 public final class CosmeticSlot extends Slot {

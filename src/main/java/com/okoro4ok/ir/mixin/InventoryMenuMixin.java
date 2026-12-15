@@ -31,7 +31,7 @@ public abstract class InventoryMenuMixin extends AbstractCraftingMenu {
 		CosmeticInventoryHelper.appendCosmeticSlots(owner, this::addSlot);
 	}
 
-	// Why: Route Shift-click to/from the appended cosmetic slots (glasses, hat, mask).
+	// Why: Route Shift-click to/from the appended cosmetic slots (glasses, hat, mask, ears).
 	// Fallback: remove if custom slots move to a separate container menu.
 	@Inject(method = "quickMoveStack", at = @At("HEAD"), cancellable = true)
 	private void ir$quickMoveCosmeticSlots(

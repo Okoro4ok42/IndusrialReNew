@@ -28,7 +28,7 @@ public final class CosmeticInventoryHelper {
 	}
 
 	/**
-	 * Handles Creative-mode slot updates for our appended cosmetic slots (46..48),
+	 * Handles Creative-mode slot updates for our appended cosmetic slots (46..49),
 	 * which vanilla ServerGamePacketListenerImpl rejects due to its hardcoded <= 45 bound.
 	 */
 	public static boolean tryHandleCreativeSlot(final ServerPlayer player, final int slotNum, final ItemStack itemStack) {

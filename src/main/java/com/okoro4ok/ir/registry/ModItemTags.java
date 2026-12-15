@@ -12,6 +12,7 @@ public final class ModItemTags {
 	public static final TagKey<Item> GLASSES = TagKey.create(Registries.ITEM, IndustrialReNew.id("glasses"));
 	public static final TagKey<Item> MASKS = TagKey.create(Registries.ITEM, IndustrialReNew.id("masks"));
 	public static final TagKey<Item> HATS = TagKey.create(Registries.ITEM, IndustrialReNew.id("hats"));
+	public static final TagKey<Item> EARS = TagKey.create(Registries.ITEM, IndustrialReNew.id("ears"));
 
 	private ModItemTags() {
 	}

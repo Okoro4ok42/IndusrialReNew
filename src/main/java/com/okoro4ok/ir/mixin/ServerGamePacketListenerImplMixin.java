@@ -16,7 +16,7 @@ public abstract class ServerGamePacketListenerImplMixin {
 	public ServerPlayer player;
 
 	// Why: Vanilla handleSetCreativeModeSlot hardcodes slotNum <= 45, silently dropping Creative updates
-	// for our appended cosmetic InventoryMenu slots (46..48). Fallback: remove if Fabric adds a creative slot hook.
+	// for our appended cosmetic InventoryMenu slots (46..49). Fallback: remove if Fabric adds a creative slot hook.
 	@Inject(
 		method = "handleSetCreativeModeSlot",
 		at = @At(

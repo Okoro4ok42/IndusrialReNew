@@ -1,8 +1,10 @@
 package com.okoro4ok.ir.registry;
 
 import com.okoro4ok.ir.IndustrialReNew;
+import com.okoro4ok.ir.mixin.TrunkPlacerTypeAccessor;
 import com.okoro4ok.ir.world.level.levelgen.RubberFoliagePlacer;
 import com.okoro4ok.ir.world.level.levelgen.RubberSapTreeDecorator;
+import com.okoro4ok.ir.world.level.levelgen.RubberSequoiaTrunkPlacer;
 import net.fabricmc.fabric.api.biome.v1.BiomeModifications;
 import net.fabricmc.fabric.api.biome.v1.BiomeSelectors;
 import net.minecraft.core.Registry;
@@ -11,18 +13,26 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.util.random.Weighted;
 import net.minecraft.util.random.WeightedList;
+import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.block.grower.TreeGrower;
 import net.minecraft.world.level.levelgen.GenerationStep;
 import net.minecraft.world.level.levelgen.feature.Feature;
 import net.minecraft.world.level.levelgen.feature.foliageplacers.FoliagePlacerType;
 import net.minecraft.world.level.levelgen.feature.treedecorators.TreeDecoratorType;
+import net.minecraft.world.level.levelgen.feature.trunkplacers.TrunkPlacerType;
 import net.minecraft.world.level.levelgen.placement.PlacedFeature;
 
 /**
  * Registers tree worldgen types and the rubber tree grower.
  */
 public final class ModWorldgen {
+	public static final TrunkPlacerType<RubberSequoiaTrunkPlacer> RUBBER_SEQUOIA_TRUNK_PLACER = Registry.register(
+		BuiltInRegistries.TRUNK_PLACER_TYPE,
+		IndustrialReNew.id("rubber_sequoia_trunk_placer"),
+		TrunkPlacerTypeAccessor.ir$create(RubberSequoiaTrunkPlacer.CODEC)
+	);
+
 	public static final FoliagePlacerType<RubberFoliagePlacer> RUBBER_FOLIAGE_PLACER = Registry.register(
 		BuiltInRegistries.FOLIAGE_PLACER_TYPE,
 		IndustrialReNew.id("rubber_foliage_placer"),
@@ -38,6 +48,16 @@ public final class ModWorldgen {
 	public static final ResourceKey<Feature> RUBBER_TREE_FEATURE = ResourceKey.create(
 		Registries.FEATURE,
 		IndustrialReNew.id("rubber_tree")
+	);
+
+	public static final ResourceKey<Feature> MEDIUM_RUBBER_TREE_NW_SE_FEATURE = ResourceKey.create(
+		Registries.FEATURE,
+		IndustrialReNew.id("medium_rubber_tree_nw_se")
+	);
+
+	public static final ResourceKey<Feature> MEDIUM_RUBBER_TREE_NE_SW_FEATURE = ResourceKey.create(
+		Registries.FEATURE,
+		IndustrialReNew.id("medium_rubber_tree_ne_sw")
 	);
 
 	public static final ResourceKey<Feature> MEGA_RUBBER_SPRUCE_FEATURE = ResourceKey.create(
@@ -109,6 +129,31 @@ public final class ModWorldgen {
 			),
 			GenerationStep.Decoration.VEGETAL_DECORATION,
 			RUBBER_TREES_TAIGA_RARE
+		);
+
+		BiomeModifications.addSpawn(
+			BiomeSelectors.includeByKey(Biomes.JUNGLE, Biomes.SPARSE_JUNGLE, Biomes.BAMBOO_JUNGLE, Biomes.MANGROVE_SWAMP),
+			MobCategory.CREATURE,
+			ModEntities.CHAMELEON,
+			8,
+			1,
+			2
+		);
+		BiomeModifications.addSpawn(
+			BiomeSelectors.includeByKey(Biomes.DESERT, Biomes.SAVANNA, Biomes.SAVANNA_PLATEAU, Biomes.BADLANDS, Biomes.SPARSE_JUNGLE),
+			MobCategory.CREATURE,
+			ModEntities.GECKO,
+			8,
+			1,
+			3
+		);
+		BiomeModifications.addSpawn(
+			BiomeSelectors.includeByKey(Biomes.JUNGLE, Biomes.SPARSE_JUNGLE, Biomes.BAMBOO_JUNGLE),
+			MobCategory.CREATURE,
+			ModEntities.TOUCAN,
+			10,
+			1,
+			3
 		);
 	}
 }

@@ -5,6 +5,7 @@ import com.okoro4ok.ir.world.item.CosmeticAccessoryItem;
 import java.util.List;
 import java.util.function.BiFunction;
 import java.util.function.Function;
+import java.util.stream.Stream;
 import net.fabricmc.fabric.api.creativetab.v1.CreativeModeTabEvents;
 import net.fabricmc.fabric.api.creativetab.v1.FabricCreativeModeTab;
 import net.minecraft.core.Direction;
@@ -24,6 +25,7 @@ import net.minecraft.world.item.HangingSignItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.SpawnEggItem;
 import net.minecraft.world.item.StandingAndWallBlockItem;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.DispenserBlock;
@@ -123,11 +125,16 @@ public final class ModItems {
 	public static final Item CRUCIBLE = registerBlock("crucible", ModBlocks.CRUCIBLE, new Item.Properties());
 	public static final Item SEWING_TABLE = registerBlock("sewing_table", ModBlocks.SEWING_TABLE, new Item.Properties());
 
+	public static final Item CHAMELEON_SPAWN_EGG = registerSpawnEgg("chameleon_spawn_egg", ModEntities.CHAMELEON);
+	public static final Item GECKO_SPAWN_EGG = registerSpawnEgg("gecko_spawn_egg", ModEntities.GECKO);
+	public static final Item TOUCAN_SPAWN_EGG = registerSpawnEgg("toucan_spawn_egg", ModEntities.TOUCAN);
+
 	public static final Item APPLE_HAT = registerHat("apple_hat");
 	public static final Item APPLE_WITH_ARROW_HAT = registerHat("apple_with_arrow_hat");
 	public static final Item ARROW_HAT = registerHat("arrow_hat");
 	public static final Item BEEKEEPER_MASK = registerHat("beekeeper_mask");
 	public static final Item CHEF_TOQUE = registerHat("chef_toque");
+	public static final Item CHEMICAL_RESPIRATOR = registerHat("chemical_respirator");
 	public static final Item CIGARETTE_HAT = registerHat("cigarette_hat");
 	public static final Item COWBOY_HAT = registerHat("cowboy_hat");
 	public static final Item CROWN = registerHat("crown");
@@ -142,7 +149,6 @@ public final class ModItems {
 	public static final Item FROG_HAT = registerHat("frog_hat");
 	public static final Item HEADPHONES = registerHat("headphones");
 	public static final Item KABUTO_HELMET = registerHat("kabuto_helmet");
-	public static final Item MLG_GLASSES = registerHat("mlg_glasses");
 	public static final Item NECOARC_EYES = registerHat("necoarc_eyes");
 	public static final Item PROPELLER_HAT = registerHat("propeller_hat");
 	public static final Item REINDEER_ANTLERS = registerHat("reindeer_antlers");
@@ -181,14 +187,12 @@ public final class ModItems {
 	public static final Item FOX_HAT = registerHat("fox_hat");
 	public static final Item FROZEN_HEAD = registerHat("frozen_head");
 	public static final Item GOLD_MIMIC = registerHat("gold_mimic");
-	public static final Item GREEN_DRAGON_HEAD = registerHat("green_dragon_head");
 	public static final Item GREY_FOX_HAT = registerHat("grey_fox_hat");
 	public static final Item ICE_DRAGON_SKULL = registerHat("ice_dragon_skull");
 	public static final Item LONG_FOX_EARS = registerHat("long_fox_ears");
 	public static final Item MIMIC = registerHat("mimic");
 	public static final Item MONOCLE = registerHat("monocle");
 	public static final Item NEKO_EARS = registerHat("neko_ears");
-	public static final Item POGGERS = registerHat("poggers");
 	public static final Item POTION_HEAD = registerHat("potion_head");
 	public static final Item RAINCLOUD = registerHat("raincloud");
 	public static final Item RIM_GLASSES = registerHat("rim_glasses");
@@ -206,15 +210,14 @@ public final class ModItems {
 	public static final Item TICK_FRIEND = registerHat("tick_friend");
 	public static final Item TOAST = registerHat("toast");
 
-	public static final List<Item> ALL_HATS = List.of(
+	public static final List<Item> HATS = List.of(
 		APPLE_HAT,
 		APPLE_WITH_ARROW_HAT,
 		ARROW_HAT,
-		BEEKEEPER_MASK,
 		CHEF_TOQUE,
+		CHEMICAL_RESPIRATOR,
 		BLACK_CHEF_TOQUE,
 		RED_CHEF_TOQUE,
-		CIGARETTE_HAT,
 		COWBOY_HAT,
 		CROWN,
 		BLUE_CROWN,
@@ -223,16 +226,11 @@ public final class ModItems {
 		ORANGE_CROWN,
 		PURPLE_CROWN,
 		SILVER_CROWN,
-		DISGUISE_HAT,
 		FIRE_HAT,
 		FROG_HAT,
-		HEADPHONES,
 		KABUTO_HELMET,
-		MLG_GLASSES,
-		NECOARC_EYES,
 		PROPELLER_HAT,
 		REINDEER_ANTLERS,
-		RESPIRATOR,
 		SAFETY_HELMET,
 		SOMIE,
 		SOUL_FIRE_HAT,
@@ -243,21 +241,14 @@ public final class ModItems {
 		BEE_FRIEND,
 		BEEHOLDER,
 		BEETLE_FRIEND,
-		BINKY,
-		BUNNY_EARS,
 		BUNNY_ON_HEAD,
 		BURGER_HAT,
 		CANDLE_HAT,
 		CARTOON_EGG,
 		CATERPILLAR_FRIEND,
-		CHEESE_SLICE,
-		CHI_EARS,
-		CIRCULAR_GLASSES,
 		DARK_MIMIC,
 		DEJIKO_HAT,
 		DIGLETT,
-		DOCTORS_GEAR,
-		DORK_GLASSES,
 		DRAGON_SKULL,
 		DUNGEON_SLIME_CUBE,
 		ENDER_DRAGON_SKULL,
@@ -265,31 +256,55 @@ public final class ModItems {
 		FOX_HAT,
 		FROZEN_HEAD,
 		GOLD_MIMIC,
-		GREEN_DRAGON_HEAD,
 		GREY_FOX_HAT,
 		ICE_DRAGON_SKULL,
-		LONG_FOX_EARS,
 		MIMIC,
-		MONOCLE,
-		NEKO_EARS,
-		POGGERS,
 		POTION_HEAD,
 		RAINCLOUD,
-		RIM_GLASSES,
 		SHAKE_HEAD,
 		SHEEP_HEAD,
 		SLIME_HEAD,
-		SPORT_SUNGLASSES,
 		SPROUT,
 		STUCK_LOLLIPOP,
-		SUMMER_DANGERESQUE_SHADES,
 		SUMMER_FLAG,
 		SUMMER_HAT,
-		SUNGLASSES,
 		TANUKI_LEAF,
-		TICK_FRIEND,
+		TICK_FRIEND
+	);
+
+	public static final List<Item> EARS = List.of(
+		BUNNY_EARS,
+		CHI_EARS,
+		HEADPHONES,
+		LONG_FOX_EARS,
+		NEKO_EARS
+	);
+
+	public static final List<Item> MASKS = List.of(
+		RESPIRATOR,
+		BEEKEEPER_MASK,
+		CHEESE_SLICE,
+		DOCTORS_GEAR,
+		CIGARETTE_HAT,
+		BINKY,
 		TOAST
 	);
+
+	public static final List<Item> GLASSES = List.of(
+		DISGUISE_HAT,
+		NECOARC_EYES,
+		CIRCULAR_GLASSES,
+		DORK_GLASSES,
+		MONOCLE,
+		RIM_GLASSES,
+		SPORT_SUNGLASSES,
+		SUMMER_DANGERESQUE_SHADES,
+		SUNGLASSES
+	);
+
+	public static final List<Item> ALL_HATS = Stream.of(HATS, EARS, MASKS, GLASSES)
+		.flatMap(List::stream)
+		.toList();
 
 	public static final CreativeModeTab INDUSTRIAL_RENEW_TAB = Registry.register(
 		BuiltInRegistries.CREATIVE_MODE_TAB,
@@ -361,6 +376,9 @@ public final class ModItems {
 				output.accept(BRASS_SPIGOT);
 				output.accept(CRUCIBLE);
 				output.accept(SEWING_TABLE);
+				output.accept(CHAMELEON_SPAWN_EGG);
+				output.accept(GECKO_SPAWN_EGG);
+				output.accept(TOUCAN_SPAWN_EGG);
 				ALL_HATS.forEach(output::accept);
 			})
 			.build()
@@ -371,6 +389,10 @@ public final class ModItems {
 
 	private static Item registerHat(final String name) {
 		return registerItem(name, CosmeticAccessoryItem::new, new Item.Properties().stacksTo(1));
+	}
+
+	private static Item registerSpawnEgg(final String name, final net.minecraft.world.entity.EntityType<?> entityType) {
+		return registerItem(name, SpawnEggItem::new, new Item.Properties().spawnEgg(entityType));
 	}
 
 	private static Item registerBlock(final String name, final Block block, final Item.Properties properties) {
@@ -497,5 +519,11 @@ public final class ModItems {
 		CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.COMBAT).register(output ->
 			ALL_HATS.forEach(output::accept)
 		);
+
+		CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.SPAWN_EGGS).register(output -> {
+			output.accept(CHAMELEON_SPAWN_EGG);
+			output.accept(GECKO_SPAWN_EGG);
+			output.accept(TOUCAN_SPAWN_EGG);
+		});
 	}
 }

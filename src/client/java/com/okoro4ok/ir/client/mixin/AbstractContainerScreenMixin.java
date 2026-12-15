@@ -1,6 +1,7 @@
 package com.okoro4ok.ir.client.mixin;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import com.okoro4ok.ir.client.inventory.ContainerScreenBounds;
 import com.okoro4ok.ir.client.inventory.ExpandableInventoryController;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
@@ -17,12 +18,22 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(AbstractContainerScreen.class)
-public abstract class AbstractContainerScreenMixin {
+public abstract class AbstractContainerScreenMixin implements ContainerScreenBounds {
 	@Shadow
 	protected int leftPos;
 
 	@Shadow
 	protected int topPos;
+
+	@Override
+	public int ir$getLeftPos() {
+		return this.leftPos;
+	}
+
+	@Override
+	public int ir$getTopPos() {
+		return this.topPos;
+	}
 
 	@Shadow
 	protected @Nullable Slot hoveredSlot;

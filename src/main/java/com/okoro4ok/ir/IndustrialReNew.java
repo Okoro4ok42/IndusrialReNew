@@ -23,11 +23,11 @@ public class IndustrialReNew implements ModInitializer {
 		ModParticles.initialize();
 		ModSounds.initialize();
 		ModAttachments.initialize();
-		ModWorldgen.initialize();
 		ModBlocks.initialize();
 		ModBlockEntities.initialize();
 		ModMenus.initialize();
 		ModEntities.initialize();
+		ModWorldgen.initialize();
 		ModItems.initialize();
 		LOGGER.info("Initializing Industrial ReNew ({})", MOD_ID);
 	}

@@ -4,12 +4,14 @@ import com.mojang.blaze3d.platform.InputConstants;
 import com.okoro4ok.ir.IndustrialReNew;
 import com.okoro4ok.ir.cosmetic.CosmeticEquipmentContainer;
 import com.okoro4ok.ir.cosmetic.CosmeticSlotType;
+import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
@@ -34,7 +36,13 @@ public final class ExpandableInventoryController {
 		IndustrialReNew.id("textures/gui/inventory/exp2.png"),
 		IndustrialReNew.id("textures/gui/inventory/exp3.png"),
 		IndustrialReNew.id("textures/gui/inventory/exp4.png"),
-		IndustrialReNew.id("textures/gui/inventory/exp5.png")
+		IndustrialReNew.id("textures/gui/inventory/exp5.png"),
+		IndustrialReNew.id("textures/gui/inventory/exp6.png"),
+		IndustrialReNew.id("textures/gui/inventory/exp7.png"),
+		IndustrialReNew.id("textures/gui/inventory/exp8.png"),
+		IndustrialReNew.id("textures/gui/inventory/exp9.png"),
+		IndustrialReNew.id("textures/gui/inventory/exp10.png"),
+		IndustrialReNew.id("textures/gui/inventory/exp11.png")
 	};
 
 	private static final Identifier PLUS_NORMAL = IndustrialReNew.id("textures/gui/inventory/plus_btn_normal.png");
@@ -62,8 +70,10 @@ public final class ExpandableInventoryController {
 	private static final int TOGGLE_BTN_Y = 63;
 	private static final int TOGGLE_BTN_SIZE = 16;
 
-	private static final int HEAD_DOT_X = 107;
-	private static final int HEAD_DOT_Y = 6;
+	private static final int LEFT_HEAD_DOT_X = 88;
+	private static final int LEFT_HEAD_DOT_Y = 6;
+	private static final int RIGHT_HEAD_DOT_X = 107;
+	private static final int RIGHT_HEAD_DOT_Y = 6;
 	private static final int BACK_DOT_X = 89;
 	private static final int BACK_DOT_Y = 23;
 	private static final int DOT_SIZE = 7;
@@ -77,25 +87,29 @@ public final class ExpandableInventoryController {
 	private static final int CREATIVE_PANEL_H = 82;
 	private static final int CREATIVE_SLOTS_ORIGIN_X = 196;
 	private static final int CREATIVE_SLOTS_ORIGIN_Y = 9;
-	private static final int CREATIVE_GLASSES_X = 197;
-	private static final int CREATIVE_HEAD_X = 216;
+	private static final int CREATIVE_LEFT_HEAD_X = 197;
+	private static final int CREATIVE_RIGHT_HEAD_X = 216;
 	private static final int CREATIVE_TOP_ROW_Y = 10;
-	private static final int CREATIVE_HEAD_DOT_X = 227;
-	private static final int CREATIVE_HEAD_DOT_Y = 8;
+	private static final int CREATIVE_LEFT_HEAD_DOT_X = 208;
+	private static final int CREATIVE_LEFT_HEAD_DOT_Y = 8;
+	private static final int CREATIVE_RIGHT_HEAD_DOT_X = 227;
+	private static final int CREATIVE_RIGHT_HEAD_DOT_Y = 8;
 	private static final int CREATIVE_BACK_DOT_X = 209;
 	private static final int CREATIVE_BACK_DOT_Y = 25;
 
 	private static final long ANIMATION_DURATION_NANOS = 320_000_000L;
 
 	private static boolean expanded = false;
-	private static int headMode = 0; // 0 = hat, 1 = mask
+	private static int leftHeadMode = 0; // 0 = glasses, 1 = mask
+	private static int rightHeadMode = 0; // 0 = hat, 1 = ears
 	private static int backMode = 0; // 0 = necklace, 1 = wings, 2 = cape
 
 	private static float animationProgress = 0.0F;
 	private static long lastFrameNanos = 0L;
 
 	private static boolean togglePressed = false;
-	private static boolean headDotPressed = false;
+	private static boolean leftHeadDotPressed = false;
+	private static boolean rightHeadDotPressed = false;
 	private static boolean backDotPressed = false;
 
 	private ExpandableInventoryController() {
@@ -113,9 +127,10 @@ public final class ExpandableInventoryController {
 			return false;
 		}
 		return switch (type) {
-			case GLASSES -> true;
-			case HAT -> headMode == 0;
-			case MASK -> headMode == 1;
+			case GLASSES -> leftHeadMode == 0;
+			case MASK -> leftHeadMode == 1;
+			case HAT -> rightHeadMode == 0;
+			case EARS -> rightHeadMode == 1;
 		};
 	}
 
@@ -132,11 +147,11 @@ public final class ExpandableInventoryController {
 		}
 		if (screen instanceof CreativeModeInventoryScreen creative && creative.isInventoryOpen()) {
 			CosmeticSlotType creativeCosmetic = resolveCreativeCosmeticSlot(slot);
-			if (creativeCosmetic == CosmeticSlotType.GLASSES) {
-				return CREATIVE_GLASSES_X;
+			if (creativeCosmetic == CosmeticSlotType.GLASSES || creativeCosmetic == CosmeticSlotType.MASK) {
+				return CREATIVE_LEFT_HEAD_X;
 			}
-			if (creativeCosmetic == CosmeticSlotType.HAT || creativeCosmetic == CosmeticSlotType.MASK) {
-				return CREATIVE_HEAD_X;
+			if (creativeCosmetic == CosmeticSlotType.HAT || creativeCosmetic == CosmeticSlotType.EARS) {
+				return CREATIVE_RIGHT_HEAD_X;
 			}
 		}
 		return originalX;
@@ -194,7 +209,7 @@ public final class ExpandableInventoryController {
 		updateAnimation();
 		float eased = easedProgress();
 		int shiftX = Math.round(CRAFTING_SHIFT_PX * eased);
-		Identifier activeExpandedTex = TEX_EXPANDED[headMode * 3 + backMode];
+		Identifier activeExpandedTex = TEX_EXPANDED[leftHeadMode * 6 + rightHeadMode * 3 + backMode];
 
 		if (animationProgress <= 0.001F) {
 			graphics.blit(RenderPipelines.GUI_TEXTURED, TEX_COLLAPSED, xo, yo, 0.0F, 0.0F, GUI_WIDTH, GUI_HEIGHT, 256, 256);
@@ -258,7 +273,7 @@ public final class ExpandableInventoryController {
 	) {
 		updateAnimation();
 		float eased = easedProgress();
-		Identifier activeExpandedTex = TEX_EXPANDED[headMode * 3 + backMode];
+		Identifier activeExpandedTex = TEX_EXPANDED[leftHeadMode * 6 + rightHeadMode * 3 + backMode];
 
 		// Toggle button inside the Creative inventory tab, symmetrical to the offhand slot on the left.
 		int btnX = xo + CREATIVE_TOGGLE_X;
@@ -307,9 +322,9 @@ public final class ExpandableInventoryController {
 		if (animationProgress >= 0.999F) {
 			hideOccupiedCosmeticSilhouettes(
 				graphics,
-				xo + CREATIVE_GLASSES_X,
+				xo + CREATIVE_LEFT_HEAD_X,
 				yo + CREATIVE_TOP_ROW_Y,
-				xo + CREATIVE_HEAD_X,
+				xo + CREATIVE_RIGHT_HEAD_X,
 				yo + CREATIVE_TOP_ROW_Y,
 				playerInventoryMenu
 			);
@@ -332,10 +347,12 @@ public final class ExpandableInventoryController {
 			return;
 		}
 		if (screen instanceof InventoryScreen) {
-			renderSmallDot(graphics, xo + HEAD_DOT_X, yo + HEAD_DOT_Y, isPointInRect(xo + HEAD_DOT_X, yo + HEAD_DOT_Y, DOT_SIZE, DOT_SIZE, mouseX, mouseY), headDotPressed);
+			renderSmallDot(graphics, xo + LEFT_HEAD_DOT_X, yo + LEFT_HEAD_DOT_Y, isPointInRect(xo + LEFT_HEAD_DOT_X, yo + LEFT_HEAD_DOT_Y, DOT_SIZE, DOT_SIZE, mouseX, mouseY), leftHeadDotPressed);
+			renderSmallDot(graphics, xo + RIGHT_HEAD_DOT_X, yo + RIGHT_HEAD_DOT_Y, isPointInRect(xo + RIGHT_HEAD_DOT_X, yo + RIGHT_HEAD_DOT_Y, DOT_SIZE, DOT_SIZE, mouseX, mouseY), rightHeadDotPressed);
 			renderSmallDot(graphics, xo + BACK_DOT_X, yo + BACK_DOT_Y, isPointInRect(xo + BACK_DOT_X, yo + BACK_DOT_Y, DOT_SIZE, DOT_SIZE, mouseX, mouseY), backDotPressed);
 		} else if (screen instanceof CreativeModeInventoryScreen creative && creative.isInventoryOpen()) {
-			renderSmallDot(graphics, xo + CREATIVE_HEAD_DOT_X, yo + CREATIVE_HEAD_DOT_Y, isPointInRect(xo + CREATIVE_HEAD_DOT_X, yo + CREATIVE_HEAD_DOT_Y, DOT_SIZE, DOT_SIZE, mouseX, mouseY), headDotPressed);
+			renderSmallDot(graphics, xo + CREATIVE_LEFT_HEAD_DOT_X, yo + CREATIVE_LEFT_HEAD_DOT_Y, isPointInRect(xo + CREATIVE_LEFT_HEAD_DOT_X, yo + CREATIVE_LEFT_HEAD_DOT_Y, DOT_SIZE, DOT_SIZE, mouseX, mouseY), leftHeadDotPressed);
+			renderSmallDot(graphics, xo + CREATIVE_RIGHT_HEAD_DOT_X, yo + CREATIVE_RIGHT_HEAD_DOT_Y, isPointInRect(xo + CREATIVE_RIGHT_HEAD_DOT_X, yo + CREATIVE_RIGHT_HEAD_DOT_Y, DOT_SIZE, DOT_SIZE, mouseX, mouseY), rightHeadDotPressed);
 			renderSmallDot(graphics, xo + CREATIVE_BACK_DOT_X, yo + CREATIVE_BACK_DOT_Y, isPointInRect(xo + CREATIVE_BACK_DOT_X, yo + CREATIVE_BACK_DOT_Y, DOT_SIZE, DOT_SIZE, mouseX, mouseY), backDotPressed);
 		}
 	}
@@ -376,14 +393,24 @@ public final class ExpandableInventoryController {
 		if (animationProgress < 0.999F) {
 			return;
 		}
-		int headDotX = creative ? CREATIVE_HEAD_DOT_X : HEAD_DOT_X;
-		int headDotY = creative ? CREATIVE_HEAD_DOT_Y : HEAD_DOT_Y;
+		int leftHeadDotX = creative ? CREATIVE_LEFT_HEAD_DOT_X : LEFT_HEAD_DOT_X;
+		int leftHeadDotY = creative ? CREATIVE_LEFT_HEAD_DOT_Y : LEFT_HEAD_DOT_Y;
+		int rightHeadDotX = creative ? CREATIVE_RIGHT_HEAD_DOT_X : RIGHT_HEAD_DOT_X;
+		int rightHeadDotY = creative ? CREATIVE_RIGHT_HEAD_DOT_Y : RIGHT_HEAD_DOT_Y;
 		int backDotX = creative ? CREATIVE_BACK_DOT_X : BACK_DOT_X;
 		int backDotY = creative ? CREATIVE_BACK_DOT_Y : BACK_DOT_Y;
 
-		if (isPointInRect(xo + headDotX, yo + headDotY, DOT_SIZE, DOT_SIZE, mouseX, mouseY)) {
+		if (isPointInRect(xo + leftHeadDotX, yo + leftHeadDotY, DOT_SIZE, DOT_SIZE, mouseX, mouseY)) {
 			graphics.setTooltipForNextFrame(
-				Component.translatable(headMode == 0 ? "gui.ir.inventory.toggle_head_hat" : "gui.ir.inventory.toggle_head_mask"),
+				Component.translatable(leftHeadMode == 0 ? "gui.ir.inventory.toggle_left_head_glasses" : "gui.ir.inventory.toggle_left_head_mask"),
+				mouseX,
+				mouseY
+			);
+			return;
+		}
+		if (isPointInRect(xo + rightHeadDotX, yo + rightHeadDotY, DOT_SIZE, DOT_SIZE, mouseX, mouseY)) {
+			graphics.setTooltipForNextFrame(
+				Component.translatable(rightHeadMode == 0 ? "gui.ir.inventory.toggle_right_head_hat" : "gui.ir.inventory.toggle_right_head_ears"),
 				mouseX,
 				mouseY
 			);
@@ -420,11 +447,13 @@ public final class ExpandableInventoryController {
 			return false;
 		}
 		if (screen instanceof InventoryScreen) {
-			return isPointInRect(xo + HEAD_DOT_X, yo + HEAD_DOT_Y, DOT_SIZE, DOT_SIZE, mouseX, mouseY)
+			return isPointInRect(xo + LEFT_HEAD_DOT_X, yo + LEFT_HEAD_DOT_Y, DOT_SIZE, DOT_SIZE, mouseX, mouseY)
+				|| isPointInRect(xo + RIGHT_HEAD_DOT_X, yo + RIGHT_HEAD_DOT_Y, DOT_SIZE, DOT_SIZE, mouseX, mouseY)
 				|| isPointInRect(xo + BACK_DOT_X, yo + BACK_DOT_Y, DOT_SIZE, DOT_SIZE, mouseX, mouseY);
 		}
 		if (screen instanceof CreativeModeInventoryScreen creative && creative.isInventoryOpen()) {
-			return isPointInRect(xo + CREATIVE_HEAD_DOT_X, yo + CREATIVE_HEAD_DOT_Y, DOT_SIZE, DOT_SIZE, mouseX, mouseY)
+			return isPointInRect(xo + CREATIVE_LEFT_HEAD_DOT_X, yo + CREATIVE_LEFT_HEAD_DOT_Y, DOT_SIZE, DOT_SIZE, mouseX, mouseY)
+				|| isPointInRect(xo + CREATIVE_RIGHT_HEAD_DOT_X, yo + CREATIVE_RIGHT_HEAD_DOT_Y, DOT_SIZE, DOT_SIZE, mouseX, mouseY)
 				|| isPointInRect(xo + CREATIVE_BACK_DOT_X, yo + CREATIVE_BACK_DOT_Y, DOT_SIZE, DOT_SIZE, mouseX, mouseY);
 		}
 		return false;
@@ -435,6 +464,21 @@ public final class ExpandableInventoryController {
 			return false;
 		}
 		return isPointInRect(xo + CREATIVE_PANEL_X, yo + CREATIVE_PANEL_Y, CREATIVE_PANEL_W, CREATIVE_PANEL_H, mouseX, mouseY);
+	}
+
+	public static List<Rect2i> getCreativeJeiExtraAreas(final CreativeModeInventoryScreen screen) {
+		if (!screen.isInventoryOpen() || (!expanded && animationProgress <= 0.001F)) {
+			return List.of();
+		}
+		if (screen instanceof ContainerScreenBounds bounds) {
+			return List.of(new Rect2i(
+				bounds.ir$getLeftPos() + CREATIVE_PANEL_X,
+				bounds.ir$getTopPos() + CREATIVE_PANEL_Y,
+				CREATIVE_PANEL_W,
+				CREATIVE_PANEL_H
+			));
+		}
+		return List.of();
 	}
 
 	public static boolean mouseClicked(final int xo, final int yo, final double mouseX, final double mouseY, final int button) {
@@ -472,12 +516,18 @@ public final class ExpandableInventoryController {
 			return true;
 		}
 		if (animationProgress >= 0.999F) {
-			int headDotX = creative ? CREATIVE_HEAD_DOT_X : HEAD_DOT_X;
-			int headDotY = creative ? CREATIVE_HEAD_DOT_Y : HEAD_DOT_Y;
+			int leftHeadDotX = creative ? CREATIVE_LEFT_HEAD_DOT_X : LEFT_HEAD_DOT_X;
+			int leftHeadDotY = creative ? CREATIVE_LEFT_HEAD_DOT_Y : LEFT_HEAD_DOT_Y;
+			int rightHeadDotX = creative ? CREATIVE_RIGHT_HEAD_DOT_X : RIGHT_HEAD_DOT_X;
+			int rightHeadDotY = creative ? CREATIVE_RIGHT_HEAD_DOT_Y : RIGHT_HEAD_DOT_Y;
 			int backDotX = creative ? CREATIVE_BACK_DOT_X : BACK_DOT_X;
 			int backDotY = creative ? CREATIVE_BACK_DOT_Y : BACK_DOT_Y;
-			if (isPointInRect(xo + headDotX, yo + headDotY, DOT_SIZE, DOT_SIZE, mouseX, mouseY)) {
-				headDotPressed = true;
+			if (isPointInRect(xo + leftHeadDotX, yo + leftHeadDotY, DOT_SIZE, DOT_SIZE, mouseX, mouseY)) {
+				leftHeadDotPressed = true;
+				return true;
+			}
+			if (isPointInRect(xo + rightHeadDotX, yo + rightHeadDotY, DOT_SIZE, DOT_SIZE, mouseX, mouseY)) {
+				rightHeadDotPressed = true;
 				return true;
 			}
 			if (isPointInRect(xo + backDotX, yo + backDotY, DOT_SIZE, DOT_SIZE, mouseX, mouseY)) {
@@ -511,14 +561,24 @@ public final class ExpandableInventoryController {
 			}
 			handled = true;
 		}
-		int headDotX = creative ? CREATIVE_HEAD_DOT_X : HEAD_DOT_X;
-		int headDotY = creative ? CREATIVE_HEAD_DOT_Y : HEAD_DOT_Y;
+		int leftHeadDotX = creative ? CREATIVE_LEFT_HEAD_DOT_X : LEFT_HEAD_DOT_X;
+		int leftHeadDotY = creative ? CREATIVE_LEFT_HEAD_DOT_Y : LEFT_HEAD_DOT_Y;
+		int rightHeadDotX = creative ? CREATIVE_RIGHT_HEAD_DOT_X : RIGHT_HEAD_DOT_X;
+		int rightHeadDotY = creative ? CREATIVE_RIGHT_HEAD_DOT_Y : RIGHT_HEAD_DOT_Y;
 		int backDotX = creative ? CREATIVE_BACK_DOT_X : BACK_DOT_X;
 		int backDotY = creative ? CREATIVE_BACK_DOT_Y : BACK_DOT_Y;
-		if (headDotPressed) {
-			headDotPressed = false;
-			if (animationProgress >= 0.999F && isPointInRect(xo + headDotX, yo + headDotY, DOT_SIZE, DOT_SIZE, mouseX, mouseY)) {
-				headMode = (headMode + 1) % 2;
+		if (leftHeadDotPressed) {
+			leftHeadDotPressed = false;
+			if (animationProgress >= 0.999F && isPointInRect(xo + leftHeadDotX, yo + leftHeadDotY, DOT_SIZE, DOT_SIZE, mouseX, mouseY)) {
+				leftHeadMode = (leftHeadMode + 1) % 2;
+				playClick();
+			}
+			handled = true;
+		}
+		if (rightHeadDotPressed) {
+			rightHeadDotPressed = false;
+			if (animationProgress >= 0.999F && isPointInRect(xo + rightHeadDotX, yo + rightHeadDotY, DOT_SIZE, DOT_SIZE, mouseX, mouseY)) {
+				rightHeadMode = (rightHeadMode + 1) % 2;
 				playClick();
 			}
 			handled = true;
@@ -536,18 +596,19 @@ public final class ExpandableInventoryController {
 
 	private static void hideOccupiedCosmeticSilhouettes(
 		final GuiGraphicsExtractor graphics,
-		final int glassesX,
-		final int glassesY,
-		final int headX,
-		final int headY,
+		final int leftHeadX,
+		final int leftHeadY,
+		final int rightHeadX,
+		final int rightHeadY,
 		final InventoryMenu menu
 	) {
-		if (hasSlotItem(menu, CosmeticSlotType.GLASSES.menuSlotIndex())) {
-			graphics.fill(glassesX, glassesY, glassesX + 16, glassesY + 16, SLOT_BG_COLOR);
+		CosmeticSlotType activeLeftSlot = leftHeadMode == 0 ? CosmeticSlotType.GLASSES : CosmeticSlotType.MASK;
+		if (hasSlotItem(menu, activeLeftSlot.menuSlotIndex())) {
+			graphics.fill(leftHeadX, leftHeadY, leftHeadX + 16, leftHeadY + 16, SLOT_BG_COLOR);
 		}
-		CosmeticSlotType activeHeadSlot = headMode == 0 ? CosmeticSlotType.HAT : CosmeticSlotType.MASK;
-		if (hasSlotItem(menu, activeHeadSlot.menuSlotIndex())) {
-			graphics.fill(headX, headY, headX + 16, headY + 16, SLOT_BG_COLOR);
+		CosmeticSlotType activeRightSlot = rightHeadMode == 0 ? CosmeticSlotType.HAT : CosmeticSlotType.EARS;
+		if (hasSlotItem(menu, activeRightSlot.menuSlotIndex())) {
+			graphics.fill(rightHeadX, rightHeadY, rightHeadX + 16, rightHeadY + 16, SLOT_BG_COLOR);
 		}
 	}
 
@@ -641,11 +702,13 @@ public final class ExpandableInventoryController {
 		final int mouseY,
 		final boolean creative
 	) {
-		int col0 = creative ? CREATIVE_GLASSES_X : 77;
-		int col1 = creative ? CREATIVE_HEAD_X : 96;
+		int col0 = creative ? CREATIVE_LEFT_HEAD_X : 77;
+		int col1 = creative ? CREATIVE_RIGHT_HEAD_X : 96;
 		int row0 = creative ? CREATIVE_TOP_ROW_Y : 8;
-		int headDotX = creative ? CREATIVE_HEAD_DOT_X : HEAD_DOT_X;
-		int headDotY = creative ? CREATIVE_HEAD_DOT_Y : HEAD_DOT_Y;
+		int leftHeadDotX = creative ? CREATIVE_LEFT_HEAD_DOT_X : LEFT_HEAD_DOT_X;
+		int leftHeadDotY = creative ? CREATIVE_LEFT_HEAD_DOT_Y : LEFT_HEAD_DOT_Y;
+		int rightHeadDotX = creative ? CREATIVE_RIGHT_HEAD_DOT_X : RIGHT_HEAD_DOT_X;
+		int rightHeadDotY = creative ? CREATIVE_RIGHT_HEAD_DOT_Y : RIGHT_HEAD_DOT_Y;
 		int backDotX = creative ? CREATIVE_BACK_DOT_X : BACK_DOT_X;
 		int backDotY = creative ? CREATIVE_BACK_DOT_Y : BACK_DOT_Y;
 
@@ -657,7 +720,8 @@ public final class ExpandableInventoryController {
 			int sx = xo + slot[0];
 			int sy = yo + slot[1];
 			if (isPointInRect(sx, sy, 16, 16, mouseX, mouseY)
-				&& !isPointInRect(xo + headDotX, yo + headDotY, DOT_SIZE, DOT_SIZE, mouseX, mouseY)
+				&& !isPointInRect(xo + leftHeadDotX, yo + leftHeadDotY, DOT_SIZE, DOT_SIZE, mouseX, mouseY)
+				&& !isPointInRect(xo + rightHeadDotX, yo + rightHeadDotY, DOT_SIZE, DOT_SIZE, mouseX, mouseY)
 				&& !isPointInRect(xo + backDotX, yo + backDotY, DOT_SIZE, DOT_SIZE, mouseX, mouseY)) {
 				graphics.fill(sx, sy, sx + 16, sy + 16, SLOT_HOVER_COLOR);
 				return;
@@ -673,21 +737,23 @@ public final class ExpandableInventoryController {
 		final InventoryMenu menu,
 		final boolean creative
 	) {
-		int col0 = creative ? CREATIVE_GLASSES_X : 77;
-		int col1 = creative ? CREATIVE_HEAD_X : 96;
+		int col0 = creative ? CREATIVE_LEFT_HEAD_X : 77;
+		int col1 = creative ? CREATIVE_RIGHT_HEAD_X : 96;
 		int row0 = creative ? CREATIVE_TOP_ROW_Y : 8;
 
 		if (isPointInRect(xo + col0, yo + row0, 16, 16, mouseX, mouseY)) {
-			return hasSlotItem(menu, CosmeticSlotType.GLASSES.menuSlotIndex())
-				? null
-				: Component.translatable("gui.ir.inventory.slot.glasses");
-		}
-		if (isPointInRect(xo + col1, yo + row0, 16, 16, mouseX, mouseY)) {
-			CosmeticSlotType activeHead = headMode == 0 ? CosmeticSlotType.HAT : CosmeticSlotType.MASK;
-			if (hasSlotItem(menu, activeHead.menuSlotIndex())) {
+			CosmeticSlotType activeLeft = leftHeadMode == 0 ? CosmeticSlotType.GLASSES : CosmeticSlotType.MASK;
+			if (hasSlotItem(menu, activeLeft.menuSlotIndex())) {
 				return null;
 			}
-			return Component.translatable(headMode == 0 ? "gui.ir.inventory.slot.hat" : "gui.ir.inventory.slot.mask");
+			return Component.translatable(leftHeadMode == 0 ? "gui.ir.inventory.slot.glasses" : "gui.ir.inventory.slot.mask");
+		}
+		if (isPointInRect(xo + col1, yo + row0, 16, 16, mouseX, mouseY)) {
+			CosmeticSlotType activeRight = rightHeadMode == 0 ? CosmeticSlotType.HAT : CosmeticSlotType.EARS;
+			if (hasSlotItem(menu, activeRight.menuSlotIndex())) {
+				return null;
+			}
+			return Component.translatable(rightHeadMode == 0 ? "gui.ir.inventory.slot.hat" : "gui.ir.inventory.slot.ears");
 		}
 		if (isPointInRect(xo + col0, yo + row0 + 18, 16, 16, mouseX, mouseY)) {
 			String key = switch (backMode) {
