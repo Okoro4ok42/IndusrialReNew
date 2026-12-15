@@ -51,7 +51,7 @@ public class ToucanModel extends EntityModel<CritterRenderState> {
 		PartDefinition root = partdefinition.addOrReplaceChild("root", root_cubes, PartPose.offset(0.00F, 24.00F, 0.00F));
 		CubeListBuilder body_cubes = CubeListBuilder.create();
 		body_cubes.texOffs(0, 0).addBox(-3.00F, -3.80F, -3.50F, 6.00F, 7.00F, 7.00F, CubeDeformation.NONE);
-		PartDefinition body = root.addOrReplaceChild("body", body_cubes, PartPose.offsetAndRotation(0.00F, -5.00F, 0.50F, 0.1396F, 0.0F, 0.0F));
+		PartDefinition body = root.addOrReplaceChild("body", body_cubes, PartPose.offsetAndRotation(0.00F, -4.00F, 0.50F, 0.1396F, 0.0F, 0.0F));
 		CubeListBuilder tail_cubes = CubeListBuilder.create();
 		tail_cubes.texOffs(27, 0).addBox(-2.00F, -0.50F, 0.00F, 4.00F, 1.00F, 5.00F, CubeDeformation.NONE);
 		body.addOrReplaceChild("tail", tail_cubes, PartPose.offsetAndRotation(0.00F, 2.40F, 3.55F, -0.2094F, 0.0F, 0.0F));
@@ -74,11 +74,13 @@ public class ToucanModel extends EntityModel<CritterRenderState> {
 		beak_lower_cubes.texOffs(40, 28).addBox(-1.00F, 0.00F, -9.00F, 2.00F, 1.00F, 9.00F, CubeDeformation.NONE);
 		head.addOrReplaceChild("beak_lower", beak_lower_cubes, PartPose.offset(0.00F, -0.62F, -3.25F));
 		CubeListBuilder leg_left_cubes = CubeListBuilder.create();
-		leg_left_cubes.texOffs(0, 44).addBox(-1.00F, -0.05F, -2.50F, 2.00F, 2.00F, 3.00F, CubeDeformation.NONE);
-		root.addOrReplaceChild("leg_left", leg_left_cubes, PartPose.offset(-1.40F, -2.00F, 0.00F));
+		leg_left_cubes.texOffs(0, 44).addBox(-1.25F, -0.02F, -2.90F, 1.00F, 1.00F, 3.00F, CubeDeformation.NONE);
+		leg_left_cubes.texOffs(9, 44).addBox(0.25F, -0.02F, -2.90F, 1.00F, 1.00F, 3.00F, CubeDeformation.NONE);
+		root.addOrReplaceChild("leg_left", leg_left_cubes, PartPose.offset(-1.60F, -1.00F, 0.20F));
 		CubeListBuilder leg_right_cubes = CubeListBuilder.create();
-		leg_right_cubes.texOffs(11, 44).addBox(-1.00F, -0.05F, -2.50F, 2.00F, 2.00F, 3.00F, CubeDeformation.NONE);
-		root.addOrReplaceChild("leg_right", leg_right_cubes, PartPose.offset(1.40F, -2.00F, 0.00F));
+		leg_right_cubes.texOffs(18, 44).addBox(-1.25F, -0.02F, -2.90F, 1.00F, 1.00F, 3.00F, CubeDeformation.NONE);
+		leg_right_cubes.texOffs(27, 44).addBox(0.25F, -0.02F, -2.90F, 1.00F, 1.00F, 3.00F, CubeDeformation.NONE);
+		root.addOrReplaceChild("leg_right", leg_right_cubes, PartPose.offset(1.60F, -1.00F, 0.20F));
 		return LayerDefinition.create(meshdefinition, 64, 64);
 	}
 }
