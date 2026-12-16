@@ -21,9 +21,10 @@ import net.minecraft.world.level.block.state.BlockState;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Spotted leopard gecko that scuttles across warm biomes and waves its plump tail.
+ * Spotted leopard gecko that scuttles across warm biomes, climbs vertical walls and trunks,
+ * and waves its plump tail.
  */
-public class GeckoEntity extends AbstractCritterEntity {
+public class GeckoEntity extends AbstractClimbingCritterEntity {
 	public GeckoEntity(final EntityType<? extends Animal> entityType, final Level level) {
 		super(entityType, level);
 	}

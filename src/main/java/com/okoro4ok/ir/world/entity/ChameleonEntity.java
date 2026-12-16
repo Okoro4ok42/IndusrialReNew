@@ -21,9 +21,10 @@ import net.minecraft.world.level.block.state.BlockState;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Jungle chameleon with deliberate swaying movement and independent turret eye idle motion.
+ * Jungle chameleon with deliberate swaying movement, vertical wall/trunk climbing,
+ * and independent turret eye saccades.
  */
-public class ChameleonEntity extends AbstractCritterEntity {
+public class ChameleonEntity extends AbstractClimbingCritterEntity {
 	public ChameleonEntity(final EntityType<? extends Animal> entityType, final Level level) {
 		super(entityType, level);
 	}
