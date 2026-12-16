@@ -12,7 +12,9 @@ import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.AgeableMob;
-import net.minecraft.world.entity.ai.navigation.WallClimberNavigation;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.ai.navigation.GroundPathNavigation;
+import net.minecraft.world.entity.monster.cubemob.Slime;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.SpawnEggItem;
@@ -61,8 +63,8 @@ public final class CrittersGameTest {
 			helper.fail("Expected all three critters to produce valid breed offspring");
 		}
 
-		if (!(chameleon.getNavigation() instanceof WallClimberNavigation) || !(gecko.getNavigation() instanceof WallClimberNavigation)) {
-			helper.fail("Expected chameleon and gecko to use WallClimberNavigation");
+		if (!(chameleon.getNavigation() instanceof GroundPathNavigation) || !(gecko.getNavigation() instanceof GroundPathNavigation)) {
+			helper.fail("Expected chameleon and gecko to use GroundPathNavigation (without stale WallClimberNavigation spinning)");
 		}
 
 		helper.assertEntityPresent(ModEntities.CHAMELEON, pos);
@@ -73,10 +75,10 @@ public final class CrittersGameTest {
 
 	@GameTest(maxTicks = 40)
 	public void climbingCrittersDetectAndAscendVerticalWall(final GameTestHelper helper) {
-		// Build a 3-block-tall stone wall on the north side of the spawn column
+		// Build a 3-block-tall wooden log trunk on the north side of the spawn column
 		for (int x = 1; x <= 3; x++) {
 			for (int y = 2; y <= 4; y++) {
-				helper.setBlock(new BlockPos(x, y, 1), Blocks.STONE);
+				helper.setBlock(new BlockPos(x, y, 1), Blocks.OAK_LOG);
 			}
 		}
 
@@ -92,7 +94,85 @@ public final class CrittersGameTest {
 
 		helper.succeedWhen(() -> {
 			if (!gecko.isClimbing() || gecko.getClimbFace() != Direction.NORTH || !gecko.onClimbable()) {
-				helper.fail("Expected gecko to cling to NORTH vertical wall (climbing=" + gecko.isClimbing() + ", face=" + gecko.getClimbFace() + ")");
+				helper.fail("Expected gecko to cling to NORTH wooden log trunk (climbing=" + gecko.isClimbing() + ", face=" + gecko.getClimbFace() + ")");
+			}
+		});
+	}
+
+	@GameTest(maxTicks = 30)
+	public void climbingCrittersDoNotClimbLeavesOrStone(final GameTestHelper helper) {
+		for (int x = 1; x <= 3; x++) {
+			for (int y = 2; y <= 4; y++) {
+				helper.setBlock(new BlockPos(x, y, 1), Blocks.OAK_LEAVES);
+			}
+		}
+
+		GeckoEntity gecko = helper.spawn(ModEntities.GECKO, new BlockPos(2, 2, 2));
+		gecko.setYRot(180.0F);
+		gecko.setDeltaMovement(0.0D, 0.0D, -0.35D);
+
+		helper.runAfterDelay(10, () -> {
+			if (gecko.isClimbing() || gecko.onClimbable()) {
+				helper.fail("Expected gecko NOT to climb leaves (climbing=" + gecko.isClimbing() + ", face=" + gecko.getClimbFace() + ")");
+			}
+			helper.succeed();
+		});
+	}
+
+	@GameTest(maxTicks = 120)
+	public void climbingCrittersActivelySeekAndClimbNearbyTree(final GameTestHelper helper) {
+		// Ensure a solid floor across the test enclosure and build a 5-block oak tree with leaves on top
+		for (int x = 0; x <= 4; x++) {
+			for (int z = 0; z <= 4; z++) {
+				helper.setBlock(new BlockPos(x, 1, z), Blocks.GRASS_BLOCK);
+			}
+		}
+		for (int y = 2; y <= 6; y++) {
+			helper.setBlock(new BlockPos(2, y, 1), Blocks.OAK_LOG);
+		}
+		for (int x = 1; x <= 3; x++) {
+			for (int z = 0; z <= 2; z++) {
+				if (x != 2 || z != 1) {
+					helper.setBlock(new BlockPos(x, 6, z), Blocks.OAK_LEAVES);
+				}
+			}
+		}
+
+		GeckoEntity gecko = helper.spawn(ModEntities.GECKO, new BlockPos(2, 2, 3));
+		double startY = gecko.getY();
+
+		helper.succeedWhen(() -> {
+			if (!gecko.isClimbing() || gecko.getY() < startY + 1.0D) {
+				helper.fail("Expected gecko to walk to nearby oak tree and climb its wooden trunk (climbing="
+					+ gecko.isClimbing() + ", dy=" + (gecko.getY() - startY) + ")");
+			}
+		});
+	}
+
+	@GameTest(maxTicks = 80)
+	public void chameleonTongueHuntsSmallSlime(final GameTestHelper helper) {
+		ChameleonEntity chameleon = helper.spawn(ModEntities.CHAMELEON, new BlockPos(2, 2, 2));
+		Slime slime = helper.spawn(EntityTypes.SLIME, new BlockPos(2, 2, 5));
+		slime.setSize(1, true);
+		slime.setNoAi(true);
+
+		helper.succeedWhen(() -> {
+			if (slime.isAlive()) {
+				helper.fail("Expected chameleon to pull and eat tiny slime with its tongue (phase=" + chameleon.getHuntPhase() + ")");
+			}
+		});
+	}
+
+	@GameTest(maxTicks = 100)
+	public void geckoPounceHuntsSmallSlime(final GameTestHelper helper) {
+		GeckoEntity gecko = helper.spawn(ModEntities.GECKO, new BlockPos(2, 2, 2));
+		Slime slime = helper.spawn(EntityTypes.SLIME, new BlockPos(2, 2, 4));
+		slime.setSize(1, true);
+		slime.setNoAi(true);
+
+		helper.succeedWhen(() -> {
+			if (slime.isAlive()) {
+				helper.fail("Expected gecko to stalk, crouch, and pounce-eat tiny slime (phase=" + gecko.getHuntPhase() + ")");
 			}
 		});
 	}

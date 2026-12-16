@@ -1,12 +1,21 @@
 package com.okoro4ok.ir.world.entity;
 
 import com.okoro4ok.ir.registry.ModEntities;
+import java.util.Comparator;
+import java.util.EnumSet;
+import java.util.List;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.AgeableMob;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
@@ -14,19 +23,48 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
 import net.minecraft.world.entity.animal.Animal;
+import net.minecraft.world.entity.monster.cubemob.Slime;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Spotted leopard gecko that scuttles across warm biomes, climbs vertical walls and trunks,
- * and waves its plump tail.
+ * Spotted leopard gecko that scuttles across biomes, climbs any trees/foliage,
+ * and hunts small slimes with a fox-like crouch, rear wiggle, parabolic pounce, and chew.
  */
 public class GeckoEntity extends AbstractClimbingCritterEntity {
+	private static final byte PHASE_NONE = 0;
+	private static final byte PHASE_STALK = 1;
+	private static final byte PHASE_CROUCH_WIGGLE = 2;
+	private static final byte PHASE_POUNCE = 3;
+	private static final byte PHASE_CHEW = 4;
+
+	private static final EntityDataAccessor<Byte> DATA_HUNT_PHASE = SynchedEntityData.defineId(
+		GeckoEntity.class,
+		EntityDataSerializers.BYTE
+	);
+
+	// Client-side smoothed pounce, wiggle, mouth & chew animation state
+	private float prevPounceCrouch;
+	private float pounceCrouch;
+	private float prevPounceWiggle;
+	private float pounceWiggle;
+	private float prevMouthOpen;
+	private float mouthOpen;
+	private float prevChewPhase;
+	private float chewPhase;
+
 	public GeckoEntity(final EntityType<? extends Animal> entityType, final Level level) {
 		super(entityType, level);
+	}
+
+	@Override
+	protected void defineSynchedData(final SynchedEntityData.Builder builder) {
+		super.defineSynchedData(builder);
+		builder.define(DATA_HUNT_PHASE, PHASE_NONE);
 	}
 
 	public static AttributeSupplier.Builder createAttributes() {
@@ -36,8 +74,96 @@ public class GeckoEntity extends AbstractClimbingCritterEntity {
 	}
 
 	@Override
+	protected void registerGoals() {
+		super.registerGoals();
+		this.goalSelector.addGoal(2, new GeckoPounceHuntGoal(this));
+	}
+
+	@Override
 	protected Goal createMoveGoal() {
 		return new WaterAvoidingRandomStrollGoal(this, 1.05D);
+	}
+
+	@Override
+	protected double getTrunkClimbSpeed() {
+		return 0.135D;
+	}
+
+	public byte getHuntPhase() {
+		return this.entityData.get(DATA_HUNT_PHASE);
+	}
+
+	public boolean isPouncing() {
+		return this.getHuntPhase() == PHASE_POUNCE;
+	}
+
+	@Override
+	protected boolean isActivelyHunting() {
+		return this.getHuntPhase() != PHASE_NONE;
+	}
+
+	@Override
+	protected boolean shouldPlayIdleAnimation() {
+		return !this.isActivelyHunting() && super.shouldPlayIdleAnimation();
+	}
+
+	@Override
+	public void tick() {
+		super.tick();
+		if (this.level().isClientSide()) {
+			this.updateClientHuntAnimation();
+		}
+	}
+
+	private void updateClientHuntAnimation() {
+		byte phase = this.getHuntPhase();
+
+		this.prevPounceCrouch = this.pounceCrouch;
+		float targetCrouch = (phase == PHASE_STALK) ? 0.55F : (phase == PHASE_CROUCH_WIGGLE ? 1.0F : 0.0F);
+		this.pounceCrouch += (targetCrouch - this.pounceCrouch) * 0.35F;
+
+		this.prevPounceWiggle = this.pounceWiggle;
+		if (phase == PHASE_CROUCH_WIGGLE) {
+			this.pounceWiggle += 0.95F;
+		} else {
+			this.pounceWiggle = 0.0F;
+		}
+
+		this.prevChewPhase = this.chewPhase;
+		if (phase == PHASE_CHEW) {
+			this.chewPhase += 0.72F;
+		} else {
+			this.chewPhase = 0.0F;
+		}
+
+		this.prevMouthOpen = this.mouthOpen;
+		float targetMouth;
+		if (phase == PHASE_POUNCE) {
+			targetMouth = 1.0F;
+		} else if (phase == PHASE_CROUCH_WIGGLE) {
+			targetMouth = 0.28F;
+		} else if (phase == PHASE_CHEW) {
+			targetMouth = 0.15F + 0.75F * Math.abs(Mth.sin(this.chewPhase));
+		} else {
+			targetMouth = 0.0F;
+		}
+		this.mouthOpen += (targetMouth - this.mouthOpen) * 0.45F;
+	}
+
+	public float getPounceCrouch(final float partialTicks) {
+		return Mth.lerp(partialTicks, this.prevPounceCrouch, this.pounceCrouch);
+	}
+
+	public float getPounceWiggle(final float partialTicks) {
+		return Mth.lerp(partialTicks, this.prevPounceWiggle, this.pounceWiggle);
+	}
+
+	public float getMouthOpen(final float partialTicks) {
+		return Mth.lerp(partialTicks, this.prevMouthOpen, this.mouthOpen);
+	}
+
+	public float getChewPhase(final float partialTicks) {
+		return Mth.lerp(partialTicks, this.prevChewPhase, this.chewPhase);
 	}
 
 	@Override
@@ -68,5 +194,217 @@ public class GeckoEntity extends AbstractClimbingCritterEntity {
 	@Override
 	public float getVoicePitch() {
 		return 1.65F + (this.random.nextFloat() - 0.5F) * 0.2F;
+	}
+
+	/**
+	 * Fox-like pounce hunting goal: spots a small slime, sneaks low to the ground,
+	 * pauses while wiggling its rear, lunges forward in an arc with an open mouth (tongue visible),
+	 * grabs the slime mid-pounce, lands, chews, and enters a short cooldown.
+	 */
+	private static final class GeckoPounceHuntGoal extends Goal {
+		private static final double DETECT_RANGE = 7.5D;
+		private static final double POUNCE_TRIGGER_DIST = 3.6D;
+		private static final int MAX_STALK_TICKS = 60;
+		private static final int CROUCH_WIGGLE_TICKS = 16;
+		private static final int MAX_POUNCE_TICKS = 22;
+		private static final int CHEW_TICKS = 18;
+		private static final int HUNT_COOLDOWN_TICKS = 100;
+
+		private final GeckoEntity gecko;
+		private @Nullable Slime targetSlime;
+		private int phaseTick;
+		private int cooldown;
+		private boolean caughtPrey;
+
+		private GeckoPounceHuntGoal(final GeckoEntity gecko) {
+			this.gecko = gecko;
+			this.setFlags(EnumSet.of(Flag.MOVE, Flag.LOOK, Flag.JUMP));
+		}
+
+		@Override
+		public boolean canUse() {
+			if (this.cooldown > 0) {
+				this.cooldown--;
+				return false;
+			}
+			if (this.gecko.isBaby() || this.gecko.isClimbing() || this.gecko.isInWater()) {
+				return false;
+			}
+			this.targetSlime = this.findNearbySmallSlime();
+			return this.targetSlime != null;
+		}
+
+		@Override
+		public boolean canContinueToUse() {
+			byte phase = this.gecko.getHuntPhase();
+			if (phase == PHASE_NONE) {
+				return false;
+			}
+			if (phase == PHASE_CHEW) {
+				return this.phaseTick < CHEW_TICKS;
+			}
+			if (phase == PHASE_POUNCE) {
+				return this.phaseTick < MAX_POUNCE_TICKS;
+			}
+			return this.targetSlime != null
+				&& this.targetSlime.isAlive()
+				&& this.targetSlime.isTiny()
+				&& this.gecko.distanceToSqr(this.targetSlime) <= (DETECT_RANGE + 2.5D) * (DETECT_RANGE + 2.5D);
+		}
+
+		@Override
+		public void start() {
+			this.phaseTick = 0;
+			this.caughtPrey = false;
+			if (this.targetSlime != null && this.gecko.distanceTo(this.targetSlime) <= POUNCE_TRIGGER_DIST) {
+				this.gecko.getNavigation().stop();
+				this.gecko.entityData.set(DATA_HUNT_PHASE, PHASE_CROUCH_WIGGLE);
+				this.gecko.playSound(SoundEvents.FOX_SNIFF, 0.45F, 1.55F);
+			} else {
+				this.gecko.entityData.set(DATA_HUNT_PHASE, PHASE_STALK);
+			}
+		}
+
+		@Override
+		public void tick() {
+			byte phase = this.gecko.getHuntPhase();
+			this.phaseTick++;
+
+			if (this.targetSlime != null && this.targetSlime.isAlive() && phase != PHASE_CHEW) {
+				this.faceTarget(this.targetSlime);
+			}
+
+			switch (phase) {
+				case PHASE_STALK -> {
+					if (this.targetSlime == null || !this.targetSlime.isAlive() || this.phaseTick > MAX_STALK_TICKS) {
+						this.finishHunt();
+						return;
+					}
+					double dist = this.gecko.distanceTo(this.targetSlime);
+					if (dist <= POUNCE_TRIGGER_DIST) {
+						this.gecko.getNavigation().stop();
+						this.phaseTick = 0;
+						this.gecko.entityData.set(DATA_HUNT_PHASE, PHASE_CROUCH_WIGGLE);
+						this.gecko.playSound(SoundEvents.FOX_SNIFF, 0.45F, 1.55F);
+					} else {
+						this.gecko.getNavigation().moveTo(this.targetSlime, 0.78D);
+					}
+				}
+				case PHASE_CROUCH_WIGGLE -> {
+					this.gecko.getNavigation().stop();
+					if (this.targetSlime == null || !this.targetSlime.isAlive()) {
+						this.finishHunt();
+						return;
+					}
+					if (this.phaseTick >= CROUCH_WIGGLE_TICKS) {
+						this.launchPounce(this.targetSlime);
+						this.phaseTick = 0;
+						this.gecko.entityData.set(DATA_HUNT_PHASE, PHASE_POUNCE);
+					}
+				}
+				case PHASE_POUNCE -> {
+					// Grab the slime mid-pounce if within biting reach
+					if (!this.caughtPrey && this.targetSlime != null && this.targetSlime.isAlive() && this.gecko.distanceTo(this.targetSlime) <= 1.35D) {
+						this.caughtPrey = true;
+						this.targetSlime.discard();
+						this.targetSlime = null;
+						this.spawnSlimeParticles();
+						this.gecko.playSound(SoundEvents.FROG_EAT, 0.75F, 1.45F);
+					}
+
+					// Transition to chew upon landing (or if caught and landed)
+					if (this.phaseTick >= 4 && this.gecko.onGround()) {
+						if (!this.caughtPrey && this.targetSlime != null && this.targetSlime.isAlive() && this.gecko.distanceTo(this.targetSlime) <= 1.55D) {
+							this.caughtPrey = true;
+							this.targetSlime.discard();
+							this.targetSlime = null;
+							this.spawnSlimeParticles();
+							this.gecko.playSound(SoundEvents.FROG_EAT, 0.75F, 1.45F);
+						}
+						if (this.caughtPrey) {
+							this.gecko.getNavigation().stop();
+							this.phaseTick = 0;
+							this.gecko.entityData.set(DATA_HUNT_PHASE, PHASE_CHEW);
+						} else {
+							this.finishHunt();
+						}
+					} else if (this.phaseTick >= MAX_POUNCE_TICKS) {
+						if (this.caughtPrey) {
+							this.phaseTick = 0;
+							this.gecko.entityData.set(DATA_HUNT_PHASE, PHASE_CHEW);
+						} else {
+							this.finishHunt();
+						}
+					}
+				}
+				case PHASE_CHEW -> {
+					this.gecko.getNavigation().stop();
+					if (this.phaseTick == 5 || this.phaseTick == 11) {
+						this.spawnSlimeParticles();
+						this.gecko.playSound(SoundEvents.FOX_BITE, 0.35F, 1.65F);
+					}
+					if (this.phaseTick >= CHEW_TICKS) {
+						this.finishHunt();
+					}
+				}
+				default -> this.finishHunt();
+			}
+		}
+
+		private void launchPounce(final Slime target) {
+			Vec3 toTarget = target.position().subtract(this.gecko.position());
+			Vec3 horiz = new Vec3(toTarget.x, 0.0D, toTarget.z);
+			double dist = horiz.length();
+			Vec3 dir = dist > 1.0E-4D ? horiz.scale(1.0D / dist) : Vec3.directionFromRotation(0.0F, this.gecko.getYRot());
+			double horizSpeed = Mth.clamp(dist * 0.24D, 0.38D, 0.68D);
+			double vertSpeed = 0.36D + Mth.clamp(toTarget.y * 0.12D, 0.0D, 0.16D);
+			this.gecko.setDeltaMovement(dir.x * horizSpeed, vertSpeed, dir.z * horizSpeed);
+			this.gecko.setOnGround(false);
+			this.gecko.playSound(SoundEvents.FOX_BITE, 0.65F, 1.50F);
+		}
+
+		private void spawnSlimeParticles() {
+			if (this.gecko.level() instanceof ServerLevel serverLevel) {
+				float yawRad = this.gecko.yBodyRot * Mth.DEG_TO_RAD;
+				double mx = this.gecko.getX() - Mth.sin(yawRad) * 0.32D;
+				double my = this.gecko.getY() + 0.18D;
+				double mz = this.gecko.getZ() + Mth.cos(yawRad) * 0.32D;
+				serverLevel.sendParticles(ParticleTypes.ITEM_SLIME, mx, my, mz, 5, 0.10D, 0.08D, 0.10D, 0.04D);
+			}
+		}
+
+		private void faceTarget(final Entity target) {
+			this.gecko.getLookControl().setLookAt(target, 45.0F, 45.0F);
+			double dx = target.getX() - this.gecko.getX();
+			double dz = target.getZ() - this.gecko.getZ();
+			float desiredYaw = (float) (Mth.atan2(dz, dx) * Mth.RAD_TO_DEG) - 90.0F;
+			float nextYaw = Mth.approachDegrees(this.gecko.getYRot(), desiredYaw, 26.0F);
+			this.gecko.setYRot(nextYaw);
+			this.gecko.yBodyRot = nextYaw;
+			this.gecko.yHeadRot = nextYaw;
+		}
+
+		private void finishHunt() {
+			this.gecko.entityData.set(DATA_HUNT_PHASE, PHASE_NONE);
+			this.targetSlime = null;
+			this.caughtPrey = false;
+			this.cooldown = HUNT_COOLDOWN_TICKS;
+		}
+
+		@Override
+		public void stop() {
+			this.finishHunt();
+		}
+
+		private @Nullable Slime findNearbySmallSlime() {
+			List<Slime> slimes = this.gecko.level().getEntitiesOfClass(
+				Slime.class,
+				this.gecko.getBoundingBox().inflate(DETECT_RANGE, 3.0D, DETECT_RANGE),
+				slime -> slime.isAlive() && slime.isTiny() && this.gecko.hasLineOfSight(slime)
+			);
+			return slimes.stream()
+				.min(Comparator.comparingDouble(this.gecko::distanceToSqr))
+				.orElse(null);
+		}
 	}
 }
