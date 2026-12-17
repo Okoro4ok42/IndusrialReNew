@@ -93,13 +93,11 @@ public class GeckoModel extends EntityModel<CritterRenderState> {
 		bodyCubes.texOffs(0, 0).addBox(-3.00F, -2.35F, -3.50F, 6.00F, 4.00F, 8.00F, CubeDeformation.NONE);
 		PartDefinition body = root.addOrReplaceChild("body", bodyCubes, PartPose.offset(0.00F, -2.70F, 0.70F));
 
-		// Upper snout + eye ridges + protruding convex eye cubes
+		// Upper snout + sleek eye ridges (large round video-accurate eyes painted cleanly on outer ridge faces)
 		CubeListBuilder headCubes = CubeListBuilder.create();
 		headCubes.texOffs(29, 0).addBox(-3.00F, -1.50F, -7.00F, 6.00F, 2.00F, 7.00F, CubeDeformation.NONE);
-		headCubes.texOffs(0, 13).addBox(-3.20F, -4.35F, -5.00F, 2.00F, 5.00F, 5.00F, CubeDeformation.NONE);
-		headCubes.texOffs(15, 13).addBox(1.20F, -4.35F, -5.00F, 2.00F, 5.00F, 5.00F, CubeDeformation.NONE);
-		headCubes.texOffs(0, 42).addBox(-3.95F, -3.90F, -4.55F, 1.00F, 4.00F, 4.00F, CubeDeformation.NONE);
-		headCubes.texOffs(12, 42).addBox(2.95F, -3.90F, -4.55F, 1.00F, 4.00F, 4.00F, CubeDeformation.NONE);
+		headCubes.texOffs(0, 13).addBox(-3.22F, -4.32F, -5.00F, 2.00F, 5.00F, 5.00F, CubeDeformation.NONE);
+		headCubes.texOffs(15, 13).addBox(1.22F, -4.32F, -5.00F, 2.00F, 5.00F, 5.00F, CubeDeformation.NONE);
 		PartDefinition head = body.addOrReplaceChild("head", headCubes, PartPose.offset(0.00F, 0.20F, -3.55F));
 
 		// Hinged creamy-white lower jaw + visible pink inner tongue (shown when mouth opens!)
