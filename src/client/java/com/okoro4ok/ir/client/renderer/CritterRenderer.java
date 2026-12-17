@@ -5,7 +5,6 @@ import com.mojang.math.Axis;
 import com.okoro4ok.ir.client.renderer.state.CritterRenderState;
 import com.okoro4ok.ir.world.entity.AbstractClimbingCritterEntity;
 import com.okoro4ok.ir.world.entity.AbstractCritterEntity;
-import com.okoro4ok.ir.world.entity.ChameleonEntity;
 import com.okoro4ok.ir.world.entity.GeckoEntity;
 import com.okoro4ok.ir.world.entity.ToucanEntity;
 import java.util.function.Function;
@@ -18,7 +17,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 
 /**
- * Shared mob renderer for peaceful ambient critters (chameleon, leopard gecko, and toucan),
+ * Shared mob renderer for peaceful ambient critters (leopard gecko and toucan),
  * including surface-aligned vertical tree/foliage climbing rotation and hunting state extraction.
  */
 public class CritterRenderer<T extends AbstractCritterEntity, M extends EntityModel<CritterRenderState>>
@@ -71,26 +70,14 @@ public class CritterRenderer<T extends AbstractCritterEntity, M extends EntityMo
 			state.climbAnimSpeed = 0.0F;
 		}
 
-		if (entity instanceof ChameleonEntity chameleon) {
-			state.mouthOpen = chameleon.getMouthOpen(partialTicks);
-			state.tongueLengthPx = chameleon.getTongueLengthBlocks(partialTicks) / Math.max(0.1F, state.scale) * 16.0F;
-			state.tonguePitchRad = chameleon.getTonguePitchRad(partialTicks);
-			state.pounceCrouch = 0.0F;
-			state.pounceWiggle = 0.0F;
-			state.pouncing = false;
-			state.chewPhase = 0.0F;
-		} else if (entity instanceof GeckoEntity gecko) {
+		if (entity instanceof GeckoEntity gecko) {
 			state.mouthOpen = gecko.getMouthOpen(partialTicks);
-			state.tongueLengthPx = 0.0F;
-			state.tonguePitchRad = 0.0F;
 			state.pounceCrouch = gecko.getPounceCrouch(partialTicks);
 			state.pounceWiggle = gecko.getPounceWiggle(partialTicks);
 			state.pouncing = gecko.isPouncing();
 			state.chewPhase = gecko.getChewPhase(partialTicks);
 		} else {
 			state.mouthOpen = 0.0F;
-			state.tongueLengthPx = 0.0F;
-			state.tonguePitchRad = 0.0F;
 			state.pounceCrouch = 0.0F;
 			state.pounceWiggle = 0.0F;
 			state.pouncing = false;

@@ -137,7 +137,6 @@ public final class ModItems {
 	public static final Item CRUCIBLE = registerBlock("crucible", ModBlocks.CRUCIBLE, new Item.Properties());
 	public static final Item SEWING_TABLE = registerBlock("sewing_table", ModBlocks.SEWING_TABLE, new Item.Properties());
 
-	public static final Item CHAMELEON_SPAWN_EGG = registerSpawnEgg("chameleon_spawn_egg", ModEntities.CHAMELEON);
 	public static final Item GECKO_SPAWN_EGG = registerSpawnEgg("gecko_spawn_egg", ModEntities.GECKO);
 	public static final Item TOUCAN_SPAWN_EGG = registerSpawnEgg("toucan_spawn_egg", ModEntities.TOUCAN);
 
@@ -400,7 +399,6 @@ public final class ModItems {
 				output.accept(BRASS_SPIGOT);
 				output.accept(CRUCIBLE);
 				output.accept(SEWING_TABLE);
-				output.accept(CHAMELEON_SPAWN_EGG);
 				output.accept(GECKO_SPAWN_EGG);
 				output.accept(TOUCAN_SPAWN_EGG);
 				ALL_HATS.forEach(output::accept);
@@ -557,7 +555,6 @@ public final class ModItems {
 		);
 
 		CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.SPAWN_EGGS).register(output -> {
-			output.accept(CHAMELEON_SPAWN_EGG);
 			output.accept(GECKO_SPAWN_EGG);
 			output.accept(TOUCAN_SPAWN_EGG);
 		});

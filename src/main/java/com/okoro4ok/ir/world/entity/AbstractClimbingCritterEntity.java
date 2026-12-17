@@ -21,7 +21,7 @@ import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Shared base for tree-loving climbing lizards (Chameleon and Leopard Gecko).
+ * Shared base for tree-loving climbing lizards (Leopard Gecko).
  * Strictly climbs only wooden tree trunks/logs (#minecraft:logs of any wood type, including rubber logs),
  * actively seeks out nearby trees to climb and bask on the vertical bark, and avoids vanilla
  * WallClimberNavigation's stale-target spin-in-place bug.
@@ -535,7 +535,7 @@ public abstract class AbstractClimbingCritterEntity extends AbstractCritterEntit
 			this.standBase = null;
 			this.climbDir = null;
 			this.stuckTicks = 0;
-			// Short cooldown so geckos & chameleons enthusiastically climb trees often!
+			// Short cooldown so geckos enthusiastically climb trees often!
 			this.cooldown = 30 + this.mob.getRandom().nextInt(40);
 		}
 

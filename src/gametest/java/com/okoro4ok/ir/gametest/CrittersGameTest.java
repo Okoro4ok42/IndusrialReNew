@@ -3,7 +3,6 @@ package com.okoro4ok.ir.gametest;
 import com.okoro4ok.ir.registry.ModEntities;
 import com.okoro4ok.ir.registry.ModItems;
 import com.okoro4ok.ir.world.entity.AbstractClimbingCritterEntity;
-import com.okoro4ok.ir.world.entity.ChameleonEntity;
 import com.okoro4ok.ir.world.entity.GeckoEntity;
 import com.okoro4ok.ir.world.entity.ToucanEntity;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
@@ -21,18 +20,14 @@ import net.minecraft.world.item.SpawnEggItem;
 import net.minecraft.world.level.block.Blocks;
 
 /**
- * Automated Fabric GameTests verifying Chameleon, Leopard Gecko, and Toucan entities and spawn eggs.
+ * Automated Fabric GameTests verifying Leopard Gecko and Toucan entities and spawn eggs.
  */
 public final class CrittersGameTest {
 	@GameTest(maxTicks = 20)
 	public void crittersSpawnBreedAndEggsResolveEntities(final GameTestHelper helper) {
-		ItemStack chameleonEgg = new ItemStack(ModItems.CHAMELEON_SPAWN_EGG);
 		ItemStack geckoEgg = new ItemStack(ModItems.GECKO_SPAWN_EGG);
 		ItemStack toucanEgg = new ItemStack(ModItems.TOUCAN_SPAWN_EGG);
 
-		if (SpawnEggItem.getType(chameleonEgg) != ModEntities.CHAMELEON) {
-			helper.fail("chameleon_spawn_egg did not resolve to ModEntities.CHAMELEON");
-		}
 		if (SpawnEggItem.getType(geckoEgg) != ModEntities.GECKO) {
 			helper.fail("gecko_spawn_egg did not resolve to ModEntities.GECKO");
 		}
@@ -41,13 +36,9 @@ public final class CrittersGameTest {
 		}
 
 		BlockPos pos = new BlockPos(2, 2, 2);
-		ChameleonEntity chameleon = helper.spawn(ModEntities.CHAMELEON, pos);
 		GeckoEntity gecko = helper.spawn(ModEntities.GECKO, pos.east());
 		ToucanEntity toucan = helper.spawn(ModEntities.TOUCAN, pos.south());
 
-		if (!chameleon.isFood(new ItemStack(Items.SLIME_BALL))) {
-			helper.fail("Expected chameleon to accept slime_ball as food");
-		}
 		if (!gecko.isFood(new ItemStack(Items.SPIDER_EYE))) {
 			helper.fail("Expected gecko to accept spider_eye as food");
 		}
@@ -56,18 +47,16 @@ public final class CrittersGameTest {
 		}
 
 		ServerLevel level = helper.getLevel();
-		AgeableMob babyChameleon = chameleon.getBreedOffspring(level, chameleon);
 		AgeableMob babyGecko = gecko.getBreedOffspring(level, gecko);
 		AgeableMob babyToucan = toucan.getBreedOffspring(level, toucan);
-		if (babyChameleon == null || babyGecko == null || babyToucan == null) {
-			helper.fail("Expected all three critters to produce valid breed offspring");
+		if (babyGecko == null || babyToucan == null) {
+			helper.fail("Expected both critters to produce valid breed offspring");
 		}
 
-		if (!(chameleon.getNavigation() instanceof GroundPathNavigation) || !(gecko.getNavigation() instanceof GroundPathNavigation)) {
-			helper.fail("Expected chameleon and gecko to use GroundPathNavigation (without stale WallClimberNavigation spinning)");
+		if (!(gecko.getNavigation() instanceof GroundPathNavigation)) {
+			helper.fail("Expected gecko to use GroundPathNavigation (without stale WallClimberNavigation spinning)");
 		}
 
-		helper.assertEntityPresent(ModEntities.CHAMELEON, pos);
 		helper.assertEntityPresent(ModEntities.GECKO, pos.east());
 		helper.assertEntityPresent(ModEntities.TOUCAN, pos.south());
 		helper.succeed();
@@ -145,20 +134,6 @@ public final class CrittersGameTest {
 			if (!gecko.isClimbing() || gecko.getY() < startY + 1.0D) {
 				helper.fail("Expected gecko to walk to nearby oak tree and climb its wooden trunk (climbing="
 					+ gecko.isClimbing() + ", dy=" + (gecko.getY() - startY) + ")");
-			}
-		});
-	}
-
-	@GameTest(maxTicks = 80)
-	public void chameleonTongueHuntsSmallSlime(final GameTestHelper helper) {
-		ChameleonEntity chameleon = helper.spawn(ModEntities.CHAMELEON, new BlockPos(2, 2, 2));
-		Slime slime = helper.spawn(EntityTypes.SLIME, new BlockPos(2, 2, 5));
-		slime.setSize(1, true);
-		slime.setNoAi(true);
-
-		helper.succeedWhen(() -> {
-			if (slime.isAlive()) {
-				helper.fail("Expected chameleon to pull and eat tiny slime with its tongue (phase=" + chameleon.getHuntPhase() + ")");
 			}
 		});
 	}

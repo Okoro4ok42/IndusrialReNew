@@ -189,10 +189,8 @@
   "item.ir.tanuki_leaf": "Лист тануки",
   "item.ir.tick_friend": "Клещ на голове",
   "item.ir.toast": "Тост во рту",
-  "entity.ir.chameleon": "Хамелеон",
   "entity.ir.gecko": "Леопардовый геккон",
   "entity.ir.toucan": "Тукан",
-  "item.ir.chameleon_spawn_egg": "Яйцо призыва хамелеона",
   "item.ir.gecko_spawn_egg": "Яйцо призыва леопардового геккона",
   "item.ir.toucan_spawn_egg": "Яйцо призыва тукана"
 }

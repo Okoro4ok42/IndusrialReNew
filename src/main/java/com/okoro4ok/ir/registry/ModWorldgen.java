@@ -132,14 +132,6 @@ public final class ModWorldgen {
 		);
 
 		BiomeModifications.addSpawn(
-			BiomeSelectors.includeByKey(Biomes.JUNGLE, Biomes.SPARSE_JUNGLE, Biomes.BAMBOO_JUNGLE, Biomes.MANGROVE_SWAMP),
-			MobCategory.CREATURE,
-			ModEntities.CHAMELEON,
-			8,
-			1,
-			2
-		);
-		BiomeModifications.addSpawn(
 			BiomeSelectors.includeByKey(Biomes.DESERT, Biomes.SAVANNA, Biomes.SAVANNA_PLATEAU, Biomes.BADLANDS, Biomes.SPARSE_JUNGLE),
 			MobCategory.CREATURE,
 			ModEntities.GECKO,

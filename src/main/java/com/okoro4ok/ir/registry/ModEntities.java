@@ -1,7 +1,6 @@
 package com.okoro4ok.ir.registry;
 
 import com.okoro4ok.ir.IndustrialReNew;
-import com.okoro4ok.ir.world.entity.ChameleonEntity;
 import com.okoro4ok.ir.world.entity.GeckoEntity;
 import com.okoro4ok.ir.world.entity.ToucanEntity;
 import net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry;
@@ -25,7 +24,6 @@ import net.minecraft.world.level.levelgen.Heightmap;
 public final class ModEntities {
 	private static final ResourceKey<EntityType<?>> RUBBER_BOAT_KEY = key("rubber_boat");
 	private static final ResourceKey<EntityType<?>> RUBBER_CHEST_BOAT_KEY = key("rubber_chest_boat");
-	private static final ResourceKey<EntityType<?>> CHAMELEON_KEY = key("chameleon");
 	private static final ResourceKey<EntityType<?>> GECKO_KEY = key("gecko");
 	private static final ResourceKey<EntityType<?>> TOUCAN_KEY = key("toucan");
 
@@ -49,14 +47,6 @@ public final class ModEntities {
 			.eyeHeight(0.5625F)
 			.clientTrackingRange(10)
 			.build(RUBBER_CHEST_BOAT_KEY)
-	);
-
-	public static final EntityType<ChameleonEntity> CHAMELEON = registerCreature(
-		CHAMELEON_KEY,
-		ChameleonEntity::new,
-		0.65F,
-		0.50F,
-		0.32F
 	);
 
 	public static final EntityType<GeckoEntity> GECKO = registerCreature(
@@ -101,16 +91,9 @@ public final class ModEntities {
 	}
 
 	public static void initialize() {
-		FabricDefaultAttributeRegistry.register(CHAMELEON, ChameleonEntity.createAttributes());
 		FabricDefaultAttributeRegistry.register(GECKO, GeckoEntity.createAttributes());
 		FabricDefaultAttributeRegistry.register(TOUCAN, ToucanEntity.createAttributes());
 
-		SpawnPlacements.register(
-			CHAMELEON,
-			SpawnPlacementTypes.ON_GROUND,
-			Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
-			Animal::checkAnimalSpawnRules
-		);
 		SpawnPlacements.register(
 			GECKO,
 			SpawnPlacementTypes.ON_GROUND,

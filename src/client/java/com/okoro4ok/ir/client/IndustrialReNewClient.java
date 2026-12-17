@@ -6,7 +6,6 @@ import com.okoro4ok.ir.client.gui.CrucibleScreen;
 import com.okoro4ok.ir.client.gui.SewingTableScreen;
 import com.okoro4ok.ir.client.hat.SomieItemModel;
 import com.okoro4ok.ir.client.inventory.ExpandableInventoryController;
-import com.okoro4ok.ir.client.model.ChameleonModel;
 import com.okoro4ok.ir.client.model.GeckoModel;
 import com.okoro4ok.ir.client.model.ToucanModel;
 import com.okoro4ok.ir.client.particle.RubberLeavesParticle;
@@ -54,22 +53,10 @@ public class IndustrialReNewClient implements ClientModInitializer {
 	public void onInitializeClient() {
 		ModelLayerRegistry.registerModelLayer(RUBBER_BOAT_LAYER, BoatModel::createBoatModel);
 		ModelLayerRegistry.registerModelLayer(RUBBER_CHEST_BOAT_LAYER, BoatModel::createChestBoatModel);
-		ModelLayerRegistry.registerModelLayer(ChameleonModel.LAYER_LOCATION, ChameleonModel::createBodyLayer);
 		ModelLayerRegistry.registerModelLayer(GeckoModel.LAYER_LOCATION, GeckoModel::createBodyLayer);
 		ModelLayerRegistry.registerModelLayer(ToucanModel.LAYER_LOCATION, ToucanModel::createBodyLayer);
 		EntityRenderers.register(ModEntities.RUBBER_BOAT, context -> new BoatRenderer(context, RUBBER_BOAT_LAYER));
 		EntityRenderers.register(ModEntities.RUBBER_CHEST_BOAT, context -> new BoatRenderer(context, RUBBER_CHEST_BOAT_LAYER));
-		EntityRenderers.register(
-			ModEntities.CHAMELEON,
-			context -> new CritterRenderer<>(
-				context,
-				ChameleonModel.LAYER_LOCATION,
-				ChameleonModel::new,
-				0.42F,
-				0.62F,
-				IndustrialReNew.id("textures/entity/chameleon/chameleon.png")
-			)
-		);
 		EntityRenderers.register(
 			ModEntities.GECKO,
 			context -> new CritterRenderer<>(
