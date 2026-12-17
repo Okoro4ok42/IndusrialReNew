@@ -16,15 +16,20 @@ import net.minecraft.world.entity.ai.navigation.PathNavigation;
 import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Shared base for tree-loving climbing lizards (Leopard Gecko).
- * Strictly climbs only wooden tree trunks/logs (#minecraft:logs of any wood type, including rubber logs),
- * actively seeks out nearby trees to climb and bask on the vertical bark, and avoids vanilla
- * WallClimberNavigation's stale-target spin-in-place bug.
+ * Shared base for tree-dwelling climbing lizards (Leopard Gecko).
+ *
+ * <p>Prefers tree bark/wood (#minecraft:logs, #minecraft:planks), any foliage (#minecraft:leaves),
+ * vertical solid block faces, and crawling upside-down on undersides of branches/leaves/blocks.
+ * Binds to a persistent "home tree" with a bee-like daily schedule: stays up on its home tree,
+ * comes down several times per clear day to scurry around the base of its tree, and never leaves
+ * its tree (immediately returning to shelter on bark/under foliage) during rain or thunderstorms.
  */
 public abstract class AbstractClimbingCritterEntity extends AbstractCritterEntity {
 	private static final EntityDataAccessor<Byte> DATA_CLIMB_FACE = SynchedEntityData.defineId(
@@ -40,7 +45,13 @@ public abstract class AbstractClimbingCritterEntity extends AbstractCritterEntit
 		Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST
 	};
 
-	// Server-side flag when gravity is suspended (perched on vertical trunk or crawling upside-down on ceiling)
+	// Persistent home-tree & bee-like daily routine state (server-side)
+	private @Nullable BlockPos homeTreePos;
+	private int groundOutingTicksRemaining;
+	private int ticksUntilNextOuting = 360;
+	private int homeScanCooldown;
+
+	// Server-side flag when gravity is suspended (perched on vertical surface or crawling upside-down on ceiling)
 	private boolean perchedOnTrunk;
 	private boolean goalClimbingActive;
 	private int passiveClimbTicks;
@@ -62,6 +73,7 @@ public abstract class AbstractClimbingCritterEntity extends AbstractCritterEntit
 
 	protected AbstractClimbingCritterEntity(final EntityType<? extends Animal> entityType, final Level level) {
 		super(entityType, level);
+		this.ticksUntilNextOuting = 240 + this.random.nextInt(320);
 	}
 
 	@Override
@@ -72,8 +84,39 @@ public abstract class AbstractClimbingCritterEntity extends AbstractCritterEntit
 	}
 
 	@Override
+	protected void addAdditionalSaveData(final ValueOutput output) {
+		super.addAdditionalSaveData(output);
+		if (this.homeTreePos != null) {
+			output.putBoolean("HasHomeTree", true);
+			output.putInt("HomeTreeX", this.homeTreePos.getX());
+			output.putInt("HomeTreeY", this.homeTreePos.getY());
+			output.putInt("HomeTreeZ", this.homeTreePos.getZ());
+		} else {
+			output.putBoolean("HasHomeTree", false);
+		}
+		output.putInt("GroundOutingTicks", this.groundOutingTicksRemaining);
+		output.putInt("NextOutingTicks", this.ticksUntilNextOuting);
+	}
+
+	@Override
+	protected void readAdditionalSaveData(final ValueInput input) {
+		super.readAdditionalSaveData(input);
+		if (input.getBooleanOr("HasHomeTree", false)) {
+			this.homeTreePos = new BlockPos(
+				input.getIntOr("HomeTreeX", this.blockPosition().getX()),
+				input.getIntOr("HomeTreeY", this.blockPosition().getY()),
+				input.getIntOr("HomeTreeZ", this.blockPosition().getZ())
+			);
+		} else {
+			this.homeTreePos = null;
+		}
+		this.groundOutingTicksRemaining = Math.max(0, input.getIntOr("GroundOutingTicks", 0));
+		this.ticksUntilNextOuting = Math.max(0, input.getIntOr("NextOutingTicks", 360));
+	}
+
+	@Override
 	protected PathNavigation createNavigation(final Level level) {
-		// Use GroundPathNavigation instead of WallClimberNavigation to avoid stale pathToPosition spinning
+		// GroundPathNavigation avoids vanilla WallClimberNavigation's stale-target spin-in-place bug
 		GroundPathNavigation nav = new GroundPathNavigation(this, level);
 		nav.setCanFloat(true);
 		return nav;
@@ -82,8 +125,36 @@ public abstract class AbstractClimbingCritterEntity extends AbstractCritterEntit
 	@Override
 	protected void registerGoals() {
 		super.registerGoals();
-		// Priority 3 (above WaterAvoidingRandomStrollGoal at priority 4) so lizards strongly prefer climbing nearby trees!
-		this.goalSelector.addGoal(3, new ClimbTreeTrunksGoal(this));
+		// Priority 3 (above stroll at priority 4) so geckos strongly prefer living on their home tree & sheltering in rain
+		this.goalSelector.addGoal(3, new HomeTreeClimbAndShelterGoal(this));
+	}
+
+	public @Nullable BlockPos getHomeTreePos() {
+		return this.homeTreePos;
+	}
+
+	public void setHomeTreePos(final @Nullable BlockPos pos) {
+		this.homeTreePos = pos != null ? pos.immutable() : null;
+	}
+
+	public boolean isBadWeather() {
+		Level level = this.level();
+		return level.isRaining() || level.isThundering();
+	}
+
+	/**
+	 * True during the gecko's scheduled clear-weather ground foray around its home tree.
+	 * Always false during rain or thunderstorms (bee-like weather shelter!).
+	 */
+	public boolean isOnGroundOuting() {
+		return !this.isBadWeather() && this.groundOutingTicksRemaining > 0;
+	}
+
+	/**
+	 * True whenever the gecko prefers to be up on its home tree (bark, leaves, or upside-down under branches/canopy).
+	 */
+	public boolean shouldStayOnTree() {
+		return this.isBadWeather() || this.groundOutingTicksRemaining <= 0;
 	}
 
 	public boolean isClimbing() {
@@ -188,10 +259,155 @@ public abstract class AbstractClimbingCritterEntity extends AbstractCritterEntit
 	public void tick() {
 		super.tick();
 		if (!this.level().isClientSide()) {
+			this.tickDailyTreeSchedule();
 			this.updateServerTreeClimbing();
 		} else {
 			this.updateClientClimbInterpolation();
 		}
+	}
+
+	/**
+	 * Bee-like daily activity routine & home-tree anchor maintenance:
+	 * - Binds to the nearest tree (preferring #minecraft:logs bark, then leaves/wood, then solid pillars).
+	 * - Several times per clear day (every ~1500-2600 ticks) enters a brief ground outing (~13-23s)
+	 *   to scurry around its home tree, then climbs back up onto the bark/branches/leaves.
+	 * - During rain or thunderstorms, immediately cancels any ground outing so the gecko stays on or
+	 *   hurries straight back up into its home tree until the storm passes.
+	 */
+	private void tickDailyTreeSchedule() {
+		if (this.homeScanCooldown > 0) {
+			this.homeScanCooldown--;
+		}
+		if (this.homeTreePos == null || this.homeScanCooldown == 0) {
+			this.homeScanCooldown = 80;
+			boolean valid = this.isValidHomeAnchor(this.homeTreePos);
+			boolean isRealTree = valid && this.level().getBlockState(this.homeTreePos).is(BlockTags.LOGS);
+			if (!valid || this.homeTreePos.distSqr(this.blockPosition()) > 32 * 32) {
+				this.homeTreePos = this.findNearestHomeAnchor(16);
+			} else if (!isRealTree) {
+				// Upgrade fallback wall/leaf anchor to a real wooden tree trunk if one grows nearby
+				BlockPos betterTree = this.findNearestHomeAnchor(14);
+				if (betterTree != null && this.level().getBlockState(betterTree).is(BlockTags.LOGS)) {
+					this.homeTreePos = betterTree;
+				}
+			}
+		}
+
+		// Bee-like weather shelter: never descend or stay on the ground during rain or thunderstorms!
+		if (this.isBadWeather()) {
+			this.groundOutingTicksRemaining = 0;
+			if (this.ticksUntilNextOuting < 120) {
+				this.ticksUntilNextOuting = 120 + this.random.nextInt(160);
+			}
+			return;
+		}
+
+		// Clear weather: manage scheduled daytime ground outings around the home tree
+		if (this.groundOutingTicksRemaining > 0) {
+			this.groundOutingTicksRemaining--;
+			if (this.groundOutingTicksRemaining == 0) {
+				// ~4-6 outings per 24,000-tick Minecraft day (every ~1500..2600 ticks)
+				this.ticksUntilNextOuting = 1500 + this.random.nextInt(1100);
+			}
+			return;
+		}
+
+		// Count down toward next ground outing while comfortably perched/climbing on the home tree
+		if (this.isClimbing() || !this.onGround()) {
+			boolean daytime = this.level().isBrightOutside();
+			// Prefer venturing down during daytime; at night mostly stay safely up on the tree
+			if (daytime) {
+				this.ticksUntilNextOuting--;
+			} else if (this.tickCount % 4 == 0) {
+				this.ticksUntilNextOuting--;
+			}
+			if (this.ticksUntilNextOuting <= 0) {
+				this.groundOutingTicksRemaining = 260 + this.random.nextInt(200);
+			}
+		}
+	}
+
+	private boolean isValidHomeAnchor(final @Nullable BlockPos pos) {
+		if (pos == null) {
+			return false;
+		}
+		Level level = this.level();
+		if (!level.isLoaded(pos)) {
+			return true;
+		}
+		return this.getSurfacePriority(level.getBlockState(pos), pos) > 0
+			&& this.getSurfacePriority(level.getBlockState(pos.above()), pos.above()) > 0;
+	}
+
+	/**
+	 * Surface climbing priority:
+	 * 3 = Tree bark / wooden logs (#minecraft:logs) — strongest preference
+	 * 2 = Any foliage (#minecraft:leaves) or wood planks (#minecraft:planks)
+	 * 1 = Any other solid collidable block face
+	 * 0 = Non-solid / air / liquid
+	 */
+	protected int getSurfacePriority(final BlockState state, final BlockPos pos) {
+		if (state.getCollisionShape(this.level(), pos).isEmpty()) {
+			return 0;
+		}
+		if (state.is(BlockTags.LOGS)) {
+			return 3;
+		}
+		if (state.is(BlockTags.LEAVES) || state.is(BlockTags.PLANKS)) {
+			return 2;
+		}
+		return 1;
+	}
+
+	protected boolean isClimbableSurface(final BlockPos pos) {
+		return this.getSurfacePriority(this.level().getBlockState(pos), pos) > 0;
+	}
+
+	private @Nullable BlockPos findNearestHomeAnchor(final int radius) {
+		Level level = this.level();
+		BlockPos origin = this.blockPosition();
+		BlockPos bestPos = null;
+		double bestScore = Double.MAX_VALUE;
+		BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+
+		for (int dx = -radius; dx <= radius; dx++) {
+			for (int dz = -radius; dz <= radius; dz++) {
+				for (int dy = -3; dy <= 3; dy++) {
+					cursor.set(origin.getX() + dx, origin.getY() + dy, origin.getZ() + dz);
+					int prio = this.getSurfacePriority(level.getBlockState(cursor), cursor);
+					if (prio <= 0) {
+						continue;
+					}
+					BlockPos candidate = cursor.immutable();
+					if (!this.isClimbableSurface(candidate.above())) {
+						continue;
+					}
+					// Require at least one open ground-level approach side
+					boolean hasOpenSide = false;
+					for (Direction side : HORIZONTAL_DIRS) {
+						BlockPos stand = candidate.relative(side);
+						BlockPos floor = stand.below();
+						if (!level.getBlockState(floor).getCollisionShape(level, floor).isEmpty()
+							&& level.getBlockState(stand).getCollisionShape(level, stand).isEmpty()
+							&& level.getBlockState(stand.above()).getCollisionShape(level, stand.above()).isEmpty()) {
+							hasOpenSide = true;
+							break;
+						}
+					}
+					if (!hasOpenSide) {
+						continue;
+					}
+					// Strongly favor real wooden tree trunks (prio 3) > leaves/wood (prio 2) > solid walls (prio 1)
+					double priorityPenalty = (3 - prio) * 140.0D;
+					double score = origin.distSqr(candidate) + priorityPenalty;
+					if (score < bestScore) {
+						bestScore = score;
+						bestPos = candidate;
+					}
+				}
+			}
+		}
+		return bestPos;
 	}
 
 	private void updateServerTreeClimbing() {
@@ -215,13 +431,13 @@ public abstract class AbstractClimbingCritterEntity extends AbstractCritterEntit
 				return;
 			}
 			if (this.perchedOnTrunk) {
-				if (current != null && this.hasAdjacentLog(current)) {
+				if (current != null && this.hasAdjacentClimbableSurface(current)) {
 					this.resetFallDistance();
 					return;
 				}
 				this.setPerchedOnTrunk(false);
 			}
-			if (current != null && this.hasAdjacentLog(current)) {
+			if (current != null && this.hasAdjacentClimbableSurface(current)) {
 				this.resetFallDistance();
 			}
 			return;
@@ -238,7 +454,7 @@ public abstract class AbstractClimbingCritterEntity extends AbstractCritterEntit
 			&& activelyPushing
 			&& (this.onGround() || this.passiveClimbTicks > 0)
 			&& this.passiveClimbTicks < 40) {
-			Direction detected = this.detectBestLogFace();
+			Direction detected = this.detectBestClimbableFace();
 			if (detected != null) {
 				this.passiveClimbTicks++;
 				this.setClimbFace(detected);
@@ -248,6 +464,37 @@ public abstract class AbstractClimbingCritterEntity extends AbstractCritterEntit
 		}
 		this.passiveClimbTicks = 0;
 		this.setClimbFace(null);
+	}
+
+	/**
+	 * Checks whether any solid collidable block (tree branch, leaves canopy, planks, stone, glass, etc.)
+	 * sits directly above the gecko so it can cling and walk upside-down on ceilings.
+	 */
+	protected boolean hasCeilingAbove() {
+		AABB box = this.getBoundingBox();
+		double shrink = 0.08D;
+		double minY = box.maxY + 0.005D;
+		double maxY = box.maxY + 0.28D;
+		Level level = this.level();
+		int x0 = Mth.floor(box.minX + shrink);
+		int x1 = Mth.floor(box.maxX - shrink);
+		int y0 = Mth.floor(minY);
+		int y1 = Mth.floor(maxY);
+		int z0 = Mth.floor(box.minZ + shrink);
+		int z1 = Mth.floor(box.maxZ - shrink);
+		BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+		for (int x = x0; x <= x1; x++) {
+			for (int y = y0; y <= y1; y++) {
+				for (int z = z0; z <= z1; z++) {
+					cursor.set(x, y, z);
+					BlockState state = level.getBlockState(cursor);
+					if (!state.getCollisionShape(level, cursor).isEmpty()) {
+						return true;
+					}
+				}
+			}
+		}
+		return false;
 	}
 
 	/**
@@ -314,50 +561,22 @@ public abstract class AbstractClimbingCritterEntity extends AbstractCritterEntit
 		return false;
 	}
 
-	/**
-	 * Checks whether any solid collidable block (tree branch, leaves canopy, planks, stone, glass, etc.)
-	 * sits directly above the gecko so it can cling and walk upside-down on ceilings.
-	 */
-	protected boolean hasCeilingAbove() {
-		AABB box = this.getBoundingBox();
-		double shrink = 0.08D;
-		double minY = box.maxY + 0.005D;
-		double maxY = box.maxY + 0.28D;
-		Level level = this.level();
-		int x0 = Mth.floor(box.minX + shrink);
-		int x1 = Mth.floor(box.maxX - shrink);
-		int y0 = Mth.floor(minY);
-		int y1 = Mth.floor(maxY);
-		int z0 = Mth.floor(box.minZ + shrink);
-		int z1 = Mth.floor(box.maxZ - shrink);
-		BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
-		for (int x = x0; x <= x1; x++) {
-			for (int y = y0; y <= y1; y++) {
-				for (int z = z0; z <= z1; z++) {
-					cursor.set(x, y, z);
-					BlockState state = level.getBlockState(cursor);
-					if (!state.getCollisionShape(level, cursor).isEmpty()) {
-						return true;
-					}
-				}
-			}
-		}
-		return false;
-	}
-
-	private @Nullable Direction detectBestLogFace() {
+	private @Nullable Direction detectBestClimbableFace() {
 		Vec3 motion = this.getDeltaMovement();
 		Vec3 look = this.getLookAngle();
 		double prefX = Math.abs(motion.x) > 0.01D ? motion.x : look.x;
 		double prefZ = Math.abs(motion.z) > 0.01D ? motion.z : look.z;
 
 		Direction best = null;
-		double bestDot = Double.NEGATIVE_INFINITY;
+		double bestScore = Double.NEGATIVE_INFINITY;
 		for (Direction dir : HORIZONTAL_DIRS) {
-			if (this.hasAdjacentLog(dir)) {
+			BlockPos adj = this.findAdjacentClimbablePos(dir);
+			if (adj != null) {
+				int prio = this.getSurfacePriority(this.level().getBlockState(adj), adj);
 				double dot = dir.getStepX() * prefX + dir.getStepZ() * prefZ;
-				if (dot > bestDot) {
-					bestDot = dot;
+				double score = prio * 1.5D + dot;
+				if (score > bestScore) {
+					bestScore = score;
 					best = dir;
 				}
 			}
@@ -365,52 +584,63 @@ public abstract class AbstractClimbingCritterEntity extends AbstractCritterEntit
 		return best;
 	}
 
-	/**
-	 * Strictly checks that a wooden log block (#minecraft:logs) is directly flush against
-	 * the lizard's side within its actual body height — never leaves, stone, or overhanging blocks.
-	 */
 	protected boolean hasAdjacentLog(final Direction dir) {
-		return this.findAdjacentLogPos(dir) != null;
+		BlockPos pos = this.findAdjacentClimbablePos(dir);
+		return pos != null && this.level().getBlockState(pos).is(BlockTags.LOGS);
 	}
 
-	protected @Nullable BlockPos findAdjacentLogPos(final Direction dir) {
+	protected boolean hasAdjacentClimbableSurface(final Direction dir) {
+		return this.findAdjacentClimbablePos(dir) != null;
+	}
+
+	/**
+	 * Probes directly flush against the gecko's side for any climbable vertical surface
+	 * (preferring tree bark/wood > leaves > other solid block faces).
+	 */
+	protected @Nullable BlockPos findAdjacentClimbablePos(final Direction dir) {
 		AABB box = this.getBoundingBox();
 		double probe = 0.15D;
 		double shrink = 0.11D;
 		double minY = box.minY + 0.04D;
 		double maxY = Math.max(minY + 0.05D, box.maxY - 0.04D);
 
-		AABB logProbe = switch (dir) {
+		AABB surfaceProbe = switch (dir) {
 			case NORTH -> new AABB(box.minX + shrink, minY, box.minZ - probe, box.maxX - shrink, maxY, box.minZ - 0.005D);
 			case SOUTH -> new AABB(box.minX + shrink, minY, box.maxZ + 0.005D, box.maxX - shrink, maxY, box.maxZ + probe);
 			case WEST -> new AABB(box.minX - probe, minY, box.minZ + shrink, box.minX - 0.005D, maxY, box.maxZ - shrink);
 			case EAST -> new AABB(box.maxX + 0.005D, minY, box.minZ + shrink, box.maxX + probe, maxY, box.maxZ - shrink);
 			default -> null;
 		};
-		if (logProbe == null) {
+		if (surfaceProbe == null) {
 			return null;
 		}
 
 		Level level = this.level();
-		int x0 = Mth.floor(logProbe.minX);
-		int y0 = Mth.floor(logProbe.minY);
-		int z0 = Mth.floor(logProbe.minZ);
-		int x1 = Mth.floor(logProbe.maxX);
-		int y1 = Mth.floor(logProbe.maxY);
-		int z1 = Mth.floor(logProbe.maxZ);
+		int x0 = Mth.floor(surfaceProbe.minX);
+		int y0 = Mth.floor(surfaceProbe.minY);
+		int z0 = Mth.floor(surfaceProbe.minZ);
+		int x1 = Mth.floor(surfaceProbe.maxX);
+		int y1 = Mth.floor(surfaceProbe.maxY);
+		int z1 = Mth.floor(surfaceProbe.maxZ);
 		BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+		BlockPos best = null;
+		int bestPrio = 0;
 		for (int y = y1; y >= y0; y--) {
 			for (int x = x0; x <= x1; x++) {
 				for (int z = z0; z <= z1; z++) {
 					cursor.set(x, y, z);
-					BlockState state = level.getBlockState(cursor);
-					if (state.is(BlockTags.LOGS) && !state.getCollisionShape(level, cursor).isEmpty()) {
-						return cursor.immutable();
+					int prio = this.getSurfacePriority(level.getBlockState(cursor), cursor);
+					if (prio > bestPrio) {
+						bestPrio = prio;
+						best = cursor.immutable();
+						if (bestPrio == 3) {
+							return best;
+						}
 					}
 				}
 			}
 		}
-		return null;
+		return best;
 	}
 
 	private void updateClientClimbInterpolation() {
@@ -494,11 +724,13 @@ public abstract class AbstractClimbingCritterEntity extends AbstractCritterEntit
 	}
 
 	/**
-	 * Tree-loving climbing goal: scans for nearby wooden tree trunks (#minecraft:logs of any wood type),
-	 * walks cleanly to the trunk base, climbs straight up the bark, perches/basks on the trunk for a
-	 * few seconds, then smoothly climbs back down (with a strict anti-stuck watchdog so it never spins).
+	 * Bee-like home-tree climbing & rain-shelter goal:
+	 * - Navigates to the gecko's bound home tree (preferring bark/wood, leaves, and solid vertical surfaces).
+	 * - Climbs up, perches on bark/leaves, and crawls upside-down under canopy/branches/blocks.
+	 * - Stays up on its tree during normal tree-basking time AND for the entire duration of rain/thunderstorms.
+	 * - Smoothly climbs head-first back down to the ground ONLY when a scheduled clear-weather ground outing begins!
 	 */
-	private static final class ClimbTreeTrunksGoal extends Goal {
+	private static final class HomeTreeClimbAndShelterGoal extends Goal {
 		private enum Phase {
 			APPROACH,
 			CLIMB_UP,
@@ -509,7 +741,7 @@ public abstract class AbstractClimbingCritterEntity extends AbstractCritterEntit
 
 		private final AbstractClimbingCritterEntity mob;
 		private @Nullable BlockPos trunkBase;
-		private @Nullable BlockPos activeLogPos;
+		private @Nullable BlockPos activeSurfacePos;
 		private @Nullable BlockPos standBase;
 		private @Nullable Direction climbDir;
 		private double targetClimbY;
@@ -527,7 +759,7 @@ public abstract class AbstractClimbingCritterEntity extends AbstractCritterEntit
 		private Vec3 lastProgressPos = Vec3.ZERO;
 		private int stuckTicks;
 
-		private ClimbTreeTrunksGoal(final AbstractClimbingCritterEntity mob) {
+		private HomeTreeClimbAndShelterGoal(final AbstractClimbingCritterEntity mob) {
 			this.mob = mob;
 			this.setFlags(EnumSet.of(Flag.MOVE, Flag.LOOK));
 		}
@@ -537,15 +769,21 @@ public abstract class AbstractClimbingCritterEntity extends AbstractCritterEntit
 			if (this.mob.isActivelyHunting() || this.mob.isInWater() || this.mob.hurtTime > 0 || !this.mob.onGround()) {
 				return false;
 			}
-			if (this.cooldown > 0) {
-				this.cooldown--;
+			// During a scheduled clear-weather ground outing, stay down on the ground scurrying around the home tree!
+			if (this.mob.isOnGroundOuting()) {
 				return false;
 			}
-			// High affinity: checks frequently so geckos eagerly seek out nearby trees
-			if (this.mob.getRandom().nextInt(6) != 0) {
-				return false;
+			boolean urgentShelter = this.mob.isBadWeather();
+			if (!urgentShelter) {
+				if (this.cooldown > 0) {
+					this.cooldown--;
+					return false;
+				}
+				if (this.mob.getRandom().nextInt(3) != 0) {
+					return false;
+				}
 			}
-			return this.findNearbyTreeTrunk();
+			return this.selectClimbTarget();
 		}
 
 		@Override
@@ -557,11 +795,11 @@ public abstract class AbstractClimbingCritterEntity extends AbstractCritterEntit
 				return false;
 			}
 			return switch (this.phase) {
-				case APPROACH -> this.phaseTicks < 140 && this.stuckTicks < 24;
+				case APPROACH -> !this.mob.isOnGroundOuting() && this.phaseTicks < 220 && this.stuckTicks < 28;
 				case CLIMB_UP -> this.phaseTicks < 360 && this.stuckTicks < 24;
-				case CEILING_CRAWL -> this.phaseTicks < this.ceilingDuration + 45 && this.stuckTicks < 20 && this.mob.hasCeilingAbove();
-				case PERCH -> this.phaseTicks < this.perchDuration && this.mob.hasAdjacentLog(this.climbDir);
-				case CLIMB_DOWN -> this.phaseTicks < 360 && this.stuckTicks < 20 && !this.mob.onGround() && this.mob.hasAdjacentLog(this.climbDir);
+				case CEILING_CRAWL -> this.phaseTicks < this.ceilingDuration + 50 && this.stuckTicks < 20 && this.mob.hasCeilingAbove();
+				case PERCH -> this.mob.hasAdjacentClimbableSurface(this.climbDir);
+				case CLIMB_DOWN -> this.phaseTicks < 360 && this.stuckTicks < 20 && !this.mob.onGround() && this.mob.hasAdjacentClimbableSurface(this.climbDir);
 			};
 		}
 
@@ -570,21 +808,21 @@ public abstract class AbstractClimbingCritterEntity extends AbstractCritterEntit
 			this.phase = Phase.APPROACH;
 			this.phaseTicks = 0;
 			this.stuckTicks = 0;
-			this.activeLogPos = this.trunkBase;
+			this.activeSurfacePos = this.trunkBase;
 			this.ceilingReturning = false;
 			this.ceilingBottomY = Double.NaN;
 			this.lastProgressPos = this.mob.position();
 			this.mob.setGoalClimbingActive(false);
 			this.mob.setClimbDescending(false);
-			this.navigateToTrunkEdge();
+			this.navigateToSurfaceEdge();
 		}
 
-		private void navigateToTrunkEdge() {
+		private void navigateToSurfaceEdge() {
 			if (this.trunkBase != null && this.standBase != null && this.climbDir != null) {
-				// Aim right against the trunk bark face so GroundPathNavigation brings the gecko flush to the log
 				double tx = this.trunkBase.getX() + 0.5D - this.climbDir.getStepX() * 0.72D;
 				double tz = this.trunkBase.getZ() + 0.5D - this.climbDir.getStepZ() * 0.72D;
-				this.mob.getNavigation().moveTo(tx, this.standBase.getY(), tz, 1.15D);
+				double speed = this.mob.isBadWeather() ? 1.32D : 1.15D;
+				this.mob.getNavigation().moveTo(tx, this.standBase.getY(), tz, speed);
 			}
 		}
 
@@ -611,7 +849,6 @@ public abstract class AbstractClimbingCritterEntity extends AbstractCritterEntit
 			double dz = edgeZ - this.mob.getZ();
 			double horizDistSq = dx * dx + dz * dz;
 
-			// Anti-stuck watchdog: abort immediately if path stalls instead of spinning in place
 			if (this.phaseTicks % 12 == 0) {
 				if (this.mob.position().distanceToSqr(this.lastProgressPos) < 0.06D) {
 					this.stuckTicks += 12;
@@ -621,9 +858,8 @@ public abstract class AbstractClimbingCritterEntity extends AbstractCritterEntit
 				}
 			}
 
-			// Reached the trunk base cell (or navigation arrived at standBase) — switch cleanly to vertical climbing!
 			if (horizDistSq <= 0.85D
-				|| this.mob.hasAdjacentLog(this.climbDir)
+				|| this.mob.hasAdjacentClimbableSurface(this.climbDir)
 				|| (this.mob.getNavigation().isDone() && horizDistSq <= 1.85D)) {
 				this.mob.getNavigation().stop();
 				this.mob.setGoalClimbingActive(true);
@@ -635,7 +871,8 @@ public abstract class AbstractClimbingCritterEntity extends AbstractCritterEntit
 			}
 
 			if (this.mob.getNavigation().isDone()) {
-				this.stuckTicks = 99;
+				this.navigateToSurfaceEdge();
+				this.stuckTicks += 10;
 			}
 		}
 
@@ -643,76 +880,78 @@ public abstract class AbstractClimbingCritterEntity extends AbstractCritterEntit
 			this.mob.getNavigation().stop();
 			this.mob.setGoalClimbingActive(true);
 			this.mob.setClimbDescending(false);
-			this.faceIntoTrunk(this.climbDir);
+			this.faceIntoSurface(this.climbDir);
 
-			BlockPos detectedLog = this.mob.findAdjacentLogPos(this.climbDir);
-			boolean onLog = detectedLog != null;
-			if (detectedLog != null) {
-				this.activeLogPos = detectedLog;
+			BlockPos detectedSurface = this.mob.findAdjacentClimbablePos(this.climbDir);
+			boolean onSurface = detectedSurface != null;
+			if (detectedSurface != null) {
+				this.activeSurfacePos = detectedSurface;
 			}
 
-			// Check if ceiling / overhanging canopy leaves / branch directly above allows upside-down ceiling crawl!
 			boolean ceilingOverhead = this.mob.hasCeilingAbove();
 			boolean reachedHeight = this.mob.getY() >= this.targetClimbY;
 
 			if (ceilingOverhead && !this.mob.onGround()) {
-				if (onLog && this.tryEnterCeilingCrawl()) {
+				if (onSurface && this.tryEnterCeilingCrawl()) {
 					return;
 				}
-				if (onLog) {
+				if (onSurface) {
 					this.enterPerch();
 					return;
 				}
 			}
 
-			if (reachedHeight && onLog && !this.mob.onGround()) {
+			if (reachedHeight && onSurface && !this.mob.onGround()) {
 				this.enterPerch();
 				return;
 			}
 
-			// If we climbed past the top of a free-standing log pole with no canopy above, step slightly back onto the top log and descend!
-			if (!onLog && !this.mob.onGround() && this.phaseTicks > 8 && this.mob.getY() > this.standBase.getY() + 0.8D) {
+			// If we climbed past the top of a free-standing column with no overhang above, step back onto it cleanly!
+			if (!onSurface && !this.mob.onGround() && this.phaseTicks > 8 && this.mob.getY() > this.standBase.getY() + 0.8D) {
 				double stepBackY = this.mob.getY() - 0.14D;
 				AABB shifted = this.mob.getBoundingBox().move(0.0D, stepBackY - this.mob.getY(), 0.0D);
 				if (this.mob.level().noCollision(this.mob, shifted)) {
 					this.mob.setPos(this.mob.getX(), stepBackY, this.mob.getZ());
-					if (this.mob.hasAdjacentLog(this.climbDir)) {
-						this.enterClimbDown();
+					if (this.mob.hasAdjacentClimbableSurface(this.climbDir)) {
+						if (this.mob.shouldStayOnTree()) {
+							this.enterPerch();
+						} else {
+							this.enterClimbDown();
+						}
 						return;
 					}
 				}
 			}
 
-			if (!onLog && this.phaseTicks > 24) {
+			if (!onSurface && this.phaseTicks > 24) {
 				this.stuckTicks = 99;
 				return;
 			}
 
-			if (onLog) {
+			if (onSurface) {
 				this.mob.setClimbFace(this.climbDir);
 				this.mob.resetFallDistance();
 			}
 
-			// Press into the wooden log face AND gently center laterally on the trunk centerline so the 0.65-wide hitbox never snags side blocks!
 			double pushX;
 			double pushZ;
-			if (onLog) {
-				Vec3 barkPush = this.computeCenteredTrunkPush(0.08D);
-				pushX = barkPush.x;
-				pushZ = barkPush.z;
+			if (onSurface) {
+				Vec3 wallPush = this.computeCenteredSurfacePush(0.08D);
+				pushX = wallPush.x;
+				pushZ = wallPush.z;
 			} else {
-				BlockPos refLog = this.activeLogPos != null ? this.activeLogPos : this.trunkBase;
-				double toLogX = (refLog.getX() + 0.5D) - this.mob.getX();
-				double toLogZ = (refLog.getZ() + 0.5D) - this.mob.getZ();
-				double len = Math.max(0.001D, Math.hypot(toLogX, toLogZ));
-				pushX = (toLogX / len) * 0.16D;
-				pushZ = (toLogZ / len) * 0.16D;
+				BlockPos refPos = this.activeSurfacePos != null ? this.activeSurfacePos : this.trunkBase;
+				double toWallX = (refPos.getX() + 0.5D) - this.mob.getX();
+				double toWallZ = (refPos.getZ() + 0.5D) - this.mob.getZ();
+				double len = Math.max(0.001D, Math.hypot(toWallX, toWallZ));
+				pushX = (toWallX / len) * 0.16D;
+				pushZ = (toWallZ / len) * 0.16D;
 			}
-			double climbY = onLog ? this.mob.getTrunkClimbSpeed() : this.mob.getDeltaMovement().y;
+			double climbY = onSurface ? this.mob.getTrunkClimbSpeed() : this.mob.getDeltaMovement().y;
 			this.mob.setDeltaMovement(pushX, climbY, pushZ);
 
 			if (this.phaseTicks % 12 == 0) {
-				if (onLog && Math.abs(this.mob.getY() - this.lastProgressPos.y) < 0.10D) {
+				if (onSurface && Math.abs(this.mob.getY() - this.lastProgressPos.y) < 0.10D) {
 					this.stuckTicks += 12;
 				} else {
 					this.stuckTicks = 0;
@@ -721,16 +960,16 @@ public abstract class AbstractClimbingCritterEntity extends AbstractCritterEntit
 			}
 		}
 
-		private Vec3 computeCenteredTrunkPush(final double inwardSpeed) {
-			BlockPos refLog = this.activeLogPos != null ? this.activeLogPos : this.trunkBase;
+		private Vec3 computeCenteredSurfacePush(final double inwardSpeed) {
+			BlockPos refPos = this.activeSurfacePos != null ? this.activeSurfacePos : this.trunkBase;
 			double px = this.climbDir.getStepX() * inwardSpeed;
 			double pz = this.climbDir.getStepZ() * inwardSpeed;
-			if (refLog != null) {
+			if (refPos != null) {
 				if (this.climbDir.getAxis() == Direction.Axis.Z) {
-					double targetX = refLog.getX() + 0.5D;
+					double targetX = refPos.getX() + 0.5D;
 					px += Mth.clamp((targetX - this.mob.getX()) * 0.24D, -0.07D, 0.07D);
 				} else {
-					double targetZ = refLog.getZ() + 0.5D;
+					double targetZ = refPos.getZ() + 0.5D;
 					pz += Mth.clamp((targetZ - this.mob.getZ()) * 0.24D, -0.07D, 0.07D);
 				}
 			}
@@ -747,7 +986,6 @@ public abstract class AbstractClimbingCritterEntity extends AbstractCritterEntit
 			}
 			Level level = this.mob.level();
 			AABB curBox = this.mob.getBoundingBox().deflate(0.02D);
-			// Prefer crawling directly outward away from the trunk under canopy/branch ceilings
 			Direction outward = this.climbDir.getOpposite();
 			Direction[] candidates = { outward, outward.getClockWise(), outward.getCounterClockWise() };
 			for (Direction d : candidates) {
@@ -759,7 +997,10 @@ public abstract class AbstractClimbingCritterEntity extends AbstractCritterEntit
 					this.phaseTicks = 0;
 					this.stuckTicks = 0;
 					this.ceilingReturning = false;
-					this.ceilingDuration = 55 + this.mob.getRandom().nextInt(60);
+					// Shelter longer upside-down under canopy leaves/branches during rain!
+					this.ceilingDuration = this.mob.isBadWeather()
+						? (120 + this.mob.getRandom().nextInt(100))
+						: (65 + this.mob.getRandom().nextInt(75));
 					this.ceilingDirX = d.getStepX();
 					this.ceilingDirZ = d.getStepZ();
 					this.ceilingLaneCoord = (d.getAxis() == Direction.Axis.X) ? this.mob.getZ() : this.mob.getX();
@@ -787,17 +1028,16 @@ public abstract class AbstractClimbingCritterEntity extends AbstractCritterEntit
 			if (!Double.isNaN(detectedCeilY)) {
 				this.ceilingBottomY = detectedCeilY;
 			}
-			// Strictly hold maxY 0.005 blocks BELOW the ceiling bottom so the gecko's head never pops above a block edge and snags!
 			double targetY = Double.isNaN(this.ceilingBottomY)
 				? this.mob.getY()
 				: (this.ceilingBottomY - this.mob.getBbHeight() - 0.005D);
 			double vy = Mth.clamp((targetY - this.mob.getY()) * 0.45D, -0.06D, 0.02D);
 
-			if (this.phaseTicks > (this.ceilingDuration * 2) / 3) {
+			// If a scheduled clear-weather ground outing begins while upside-down, head back to the trunk to descend!
+			if (this.mob.isOnGroundOuting() || this.phaseTicks > (this.ceilingDuration * 2) / 3) {
 				this.ceilingReturning = true;
 			}
 
-			// Brief upside-down pause in the middle to hang and look around
 			boolean pausingUpsideDown = !this.ceilingReturning && this.phaseTicks > this.ceilingDuration / 3;
 			if (pausingUpsideDown) {
 				this.mob.setDeltaMovement(0.0D, vy, 0.0D);
@@ -818,8 +1058,13 @@ public abstract class AbstractClimbingCritterEntity extends AbstractCritterEntit
 				);
 
 				if (!hasCeilAhead || !openAhead) {
-					this.ceilingReturning = true;
-					this.phaseTicks = Math.max(this.phaseTicks, (this.ceilingDuration * 2) / 3 + 1);
+					// Reached outer edge of branch/canopy — pause snugly upside-down if sheltering, then turn back cleanly!
+					if (this.mob.isBadWeather() && this.phaseTicks < (this.ceilingDuration * 2) / 3) {
+						this.phaseTicks = Math.max(this.phaseTicks, this.ceilingDuration / 3 + 1);
+					} else {
+						this.ceilingReturning = true;
+						this.phaseTicks = Math.max(this.phaseTicks, (this.ceilingDuration * 2) / 3 + 1);
+					}
 					this.stuckTicks = 0;
 					this.lastProgressPos = this.mob.position();
 					this.mob.setDeltaMovement(0.0D, vy, 0.0D);
@@ -828,7 +1073,6 @@ public abstract class AbstractClimbingCritterEntity extends AbstractCritterEntit
 
 				double vx = this.ceilingDirX * 0.095D;
 				double vz = this.ceilingDirZ * 0.095D;
-				// Gently hold lateral lane under narrow 1-block branches so the hitbox never drifts off the side edge
 				if (Math.abs(this.ceilingDirX) > 0.5D) {
 					vz += Mth.clamp((this.ceilingLaneCoord - this.mob.getZ()) * 0.20D, -0.04D, 0.04D);
 				} else {
@@ -842,7 +1086,6 @@ public abstract class AbstractClimbingCritterEntity extends AbstractCritterEntit
 
 				if (this.phaseTicks % 8 == 0) {
 					if (this.mob.position().distanceToSqr(this.lastProgressPos) < 0.015D) {
-						// Outward path stalled on an overhang step — turn around cleanly back toward the trunk!
 						this.ceilingReturning = true;
 						this.phaseTicks = Math.max(this.phaseTicks, (this.ceilingDuration * 2) / 3 + 1);
 						this.stuckTicks = 0;
@@ -852,15 +1095,15 @@ public abstract class AbstractClimbingCritterEntity extends AbstractCritterEntit
 				return;
 			}
 
-			// Returning directly toward the exact trunk entry anchor where we latched onto the ceiling!
+			// Returning straight toward the saved trunk anchor
 			double goalX = this.ceilingEntryPos.x + (this.climbDir != null ? this.climbDir.getStepX() * 0.08D : 0.0D);
 			double goalZ = this.ceilingEntryPos.z + (this.climbDir != null ? this.climbDir.getStepZ() * 0.08D : 0.0D);
 			double toX = goalX - this.mob.getX();
 			double toZ = goalZ - this.mob.getZ();
 			double horizDist = Math.hypot(toX, toZ);
 
-			if (this.climbDir != null && (this.mob.hasAdjacentLog(this.climbDir) || horizDist <= 0.18D)) {
-				this.transitionCeilingToClimbDown();
+			if (this.climbDir != null && (this.mob.hasAdjacentClimbableSurface(this.climbDir) || horizDist <= 0.18D)) {
+				this.transitionCeilingToVerticalFace();
 				return;
 			}
 
@@ -868,7 +1111,6 @@ public abstract class AbstractClimbingCritterEntity extends AbstractCritterEntit
 			double dirX = toX * inv;
 			double dirZ = toZ * inv;
 
-			// Before stepping back, ensure ceiling still covers our path; if lost, drop cleanly instead of wedging on an edge
 			if (!this.mob.hasCeilingAt(this.mob.getX() + dirX * 0.25D, probeCeilY, this.mob.getZ() + dirZ * 0.25D)) {
 				this.stuckTicks = 99;
 				return;
@@ -883,7 +1125,7 @@ public abstract class AbstractClimbingCritterEntity extends AbstractCritterEntit
 			if (this.phaseTicks % 8 == 0) {
 				if (this.mob.position().distanceToSqr(this.lastProgressPos) < 0.015D) {
 					if (this.climbDir != null && horizDist <= 0.45D) {
-						this.transitionCeilingToClimbDown();
+						this.transitionCeilingToVerticalFace();
 						return;
 					}
 					this.stuckTicks += 8;
@@ -894,12 +1136,11 @@ public abstract class AbstractClimbingCritterEntity extends AbstractCritterEntit
 			}
 		}
 
-		private void transitionCeilingToClimbDown() {
+		private void transitionCeilingToVerticalFace() {
 			if (this.climbDir == null) {
 				this.stuckTicks = 99;
 				return;
 			}
-			// Step 0.09 blocks clear below the ceiling corner so maxY never wedges against the ceiling underside when latching onto the trunk!
 			double baseTop = Double.isNaN(this.ceilingBottomY)
 				? (this.ceilingEntryPos.y + this.mob.getBbHeight())
 				: this.ceilingBottomY;
@@ -909,8 +1150,7 @@ public abstract class AbstractClimbingCritterEntity extends AbstractCritterEntit
 				this.mob.setPos(this.mob.getX(), stepDownY, this.mob.getZ());
 			}
 
-			if (!this.mob.hasAdjacentLog(this.climbDir)) {
-				// Nudge horizontally toward the saved ceilingEntryPos flush against the trunk if collision-free
+			if (!this.mob.hasAdjacentClimbableSurface(this.climbDir)) {
 				double dx = this.ceilingEntryPos.x - this.mob.getX();
 				double dz = this.ceilingEntryPos.z - this.mob.getZ();
 				if (dx * dx + dz * dz < 0.36D && this.mob.level().noCollision(this.mob, this.mob.getBoundingBox().move(dx, 0.0D, dz))) {
@@ -918,10 +1158,14 @@ public abstract class AbstractClimbingCritterEntity extends AbstractCritterEntit
 				}
 			}
 
-			if (this.mob.hasAdjacentLog(this.climbDir)) {
-				this.enterClimbDown();
+			if (this.mob.hasAdjacentClimbableSurface(this.climbDir)) {
+				// Stay up on the tree if it's still tree time or bad weather; climb down ONLY for a ground outing!
+				if (this.mob.shouldStayOnTree()) {
+					this.enterPerch();
+				} else {
+					this.enterClimbDown();
+				}
 			} else {
-				// Trunk ended above this point — release cleanly so gravity drops the gecko gently without freezing!
 				this.stuckTicks = 99;
 			}
 		}
@@ -930,7 +1174,9 @@ public abstract class AbstractClimbingCritterEntity extends AbstractCritterEntit
 			this.phase = Phase.PERCH;
 			this.phaseTicks = 0;
 			this.stuckTicks = 0;
-			this.perchDuration = 35 + this.mob.getRandom().nextInt(45);
+			this.perchDuration = this.mob.isBadWeather()
+				? (80 + this.mob.getRandom().nextInt(80))
+				: (50 + this.mob.getRandom().nextInt(70));
 			this.mob.setGoalClimbingActive(true);
 			this.mob.setClimbDescending(false);
 			this.mob.setClimbFace(this.climbDir);
@@ -941,13 +1187,38 @@ public abstract class AbstractClimbingCritterEntity extends AbstractCritterEntit
 		private void tickPerch() {
 			this.mob.getNavigation().stop();
 			this.mob.setGoalClimbingActive(true);
-			this.faceIntoTrunk(this.climbDir);
+			this.faceIntoSurface(this.climbDir);
 			this.mob.setClimbFace(this.climbDir);
 			this.mob.setDeltaMovement(Vec3.ZERO);
 			this.mob.resetFallDistance();
 
-			if (this.phaseTicks >= this.perchDuration) {
+			// If a scheduled clear-weather ground outing begins, head down right away!
+			if (this.mob.isOnGroundOuting()) {
 				this.enterClimbDown();
+				return;
+			}
+
+			if (this.phaseTicks >= this.perchDuration) {
+				// Still tree time or raining/thundering -> NEVER leave the tree!
+				// Either crawl upside-down under overhead branches/leaves, or climb higher up the bark/canopy, or keep basking!
+				if (this.mob.hasCeilingAbove() && this.tryEnterCeilingCrawl()) {
+					return;
+				}
+				if (!this.mob.isBadWeather() && this.mob.getRandom().nextInt(3) == 0 && !this.mob.hasCeilingAbove()) {
+					// Explore a little higher up the bark/leaves
+					this.targetClimbY = this.mob.getY() + 1.5D + this.mob.getRandom().nextDouble() * 2.5D;
+					this.phase = Phase.CLIMB_UP;
+					this.phaseTicks = 0;
+					this.stuckTicks = 0;
+					this.lastProgressPos = this.mob.position();
+					this.mob.setPerchedOnTrunk(false);
+					return;
+				}
+				// Continue peacefully basking/sheltering on the bark
+				this.phaseTicks = 0;
+				this.perchDuration = this.mob.isBadWeather()
+					? (90 + this.mob.getRandom().nextInt(90))
+					: (55 + this.mob.getRandom().nextInt(75));
 			}
 		}
 
@@ -960,31 +1231,38 @@ public abstract class AbstractClimbingCritterEntity extends AbstractCritterEntit
 			this.mob.setPerchedOnTrunk(false);
 			this.mob.setClimbFace(this.climbDir);
 			this.mob.setClimbDescending(true);
-			this.faceIntoTrunk(this.climbDir);
-			Vec3 barkPush = this.computeCenteredTrunkPush(0.075D);
-			this.mob.setDeltaMovement(barkPush.x, -0.115D, barkPush.z);
+			this.faceIntoSurface(this.climbDir);
+			Vec3 wallPush = this.computeCenteredSurfacePush(0.075D);
+			this.mob.setDeltaMovement(wallPush.x, -0.115D, wallPush.z);
 		}
 
 		private void tickClimbDown() {
 			this.mob.getNavigation().stop();
 			this.mob.setGoalClimbingActive(true);
-			this.faceIntoTrunk(this.climbDir);
-			BlockPos detectedLog = this.mob.findAdjacentLogPos(this.climbDir);
-			if (detectedLog != null) {
-				this.activeLogPos = detectedLog;
+			// If rain/thunder suddenly begins mid-descent, immediately turn back up into the tree!
+			if (this.mob.isBadWeather()) {
+				this.targetClimbY = Math.max(this.targetClimbY, this.mob.getY() + 2.5D);
+				this.phase = Phase.CLIMB_UP;
+				this.phaseTicks = 0;
+				this.stuckTicks = 0;
+				this.mob.setClimbDescending(false);
+				return;
+			}
+			this.faceIntoSurface(this.climbDir);
+			BlockPos detectedSurface = this.mob.findAdjacentClimbablePos(this.climbDir);
+			if (detectedSurface != null) {
+				this.activeSurfacePos = detectedSurface;
 			}
 			this.mob.setClimbFace(this.climbDir);
 			this.mob.setClimbDescending(true);
 			this.mob.resetFallDistance();
-			// Crawl smoothly head-first back down the centered trunk column toward the ground from ANY height!
-			Vec3 barkPush = this.computeCenteredTrunkPush(0.075D);
-			this.mob.setDeltaMovement(barkPush.x, -0.115D, barkPush.z);
+			Vec3 wallPush = this.computeCenteredSurfacePush(0.075D);
+			this.mob.setDeltaMovement(wallPush.x, -0.115D, wallPush.z);
 
 			if (this.phaseTicks % 10 == 0) {
 				if (Math.abs(this.mob.getY() - this.lastProgressPos.y) < 0.08D) {
 					this.stuckTicks += 10;
 					if (this.stuckTicks >= 20 && this.climbDir != null) {
-						// Step slightly off any snagging side ledge so gravity finishes the drop cleanly
 						this.mob.setDeltaMovement(-this.climbDir.getStepX() * 0.08D, -0.09D, -this.climbDir.getStepZ() * 0.08D);
 					}
 				} else {
@@ -994,7 +1272,7 @@ public abstract class AbstractClimbingCritterEntity extends AbstractCritterEntit
 			}
 		}
 
-		private void faceIntoTrunk(final Direction dir) {
+		private void faceIntoSurface(final Direction dir) {
 			float wallYaw = dir.toYRot();
 			this.mob.setYRot(wallYaw);
 			this.mob.yBodyRot = wallYaw;
@@ -1009,94 +1287,85 @@ public abstract class AbstractClimbingCritterEntity extends AbstractCritterEntit
 			this.mob.setClimbFace(null);
 			this.mob.getNavigation().stop();
 			this.trunkBase = null;
-			this.activeLogPos = null;
+			this.activeSurfacePos = null;
 			this.standBase = null;
 			this.climbDir = null;
 			this.ceilingReturning = false;
 			this.ceilingBottomY = Double.NaN;
 			this.stuckTicks = 0;
-			// Short cooldown so geckos enthusiastically climb trees often!
-			this.cooldown = 30 + this.mob.getRandom().nextInt(40);
+			this.cooldown = this.mob.isBadWeather() ? 5 : (16 + this.mob.getRandom().nextInt(24));
 		}
 
-		private boolean findNearbyTreeTrunk() {
+		private boolean selectClimbTarget() {
+			// 1. Always prefer our bound home tree first!
+			BlockPos home = this.mob.getHomeTreePos();
+			if (home != null && this.mob.isValidHomeAnchor(home) && home.distSqr(this.mob.blockPosition()) <= 24 * 24) {
+				if (this.tryBuildApproachForAnchor(home)) {
+					return true;
+				}
+			}
+			// 2. Otherwise search nearby for the best tree bark / leaves / climbable vertical wall and bind it as home!
+			BlockPos found = this.mob.findNearestHomeAnchor(14);
+			if (found != null && this.tryBuildApproachForAnchor(found)) {
+				this.mob.setHomeTreePos(found);
+				return true;
+			}
+			return false;
+		}
+
+		private boolean tryBuildApproachForAnchor(final BlockPos anchor) {
 			Level level = this.mob.level();
 			BlockPos origin = this.mob.blockPosition();
-			BlockPos bestTrunk = null;
 			BlockPos bestStand = null;
 			Direction bestDir = null;
-			double bestTargetY = 0.0D;
+			int bestClimbHeight = 0;
 			double bestScore = Double.MAX_VALUE;
 
-			// Deterministic scan (radius 9) guarantees finding any nearby wooden tree trunk (#minecraft:logs)
-			BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
-			int radius = 9;
-			for (int dx = -radius; dx <= radius; dx++) {
-				for (int dz = -radius; dz <= radius; dz++) {
-					if (dx == 0 && dz == 0) {
-						continue;
-					}
-					for (int dy = -1; dy <= 1; dy++) {
-						cursor.set(origin.getX() + dx, origin.getY() + dy, origin.getZ() + dz);
-						if (!level.getBlockState(cursor).is(BlockTags.LOGS)) {
-							continue;
-						}
-						BlockPos candidateLog = cursor.immutable();
-						if (!level.getBlockState(candidateLog.above()).is(BlockTags.LOGS)) {
-							continue;
-						}
-						// Find an open walkable side around the trunk base with clear air above to climb up to 24 blocks!
-						for (Direction side : HORIZONTAL_DIRS) {
-							BlockPos stand = candidateLog.relative(side);
-							BlockPos floor = stand.below();
-							if (level.getBlockState(floor).getCollisionShape(level, floor).isEmpty()) {
-								continue;
-							}
-							if (!level.getBlockState(stand).getCollisionShape(level, stand).isEmpty()
-								|| !level.getBlockState(stand.above()).getCollisionShape(level, stand.above()).isEmpty()) {
-								continue;
-							}
-							int climbableHeight = 0;
-							for (int h = 0; h < 24; h++) {
-								BlockPos logAtH = candidateLog.above(h);
-								BlockPos airAtH = stand.above(h);
-								if (level.getBlockState(logAtH).is(BlockTags.LOGS)
-									&& level.getBlockState(airAtH).getCollisionShape(level, airAtH).isEmpty()) {
-									climbableHeight = h + 1;
-								} else {
-									break;
-								}
-							}
-							if (climbableHeight < 2) {
-								continue;
-							}
-
-							// Prefer nearby trees with slight jitter so multiple geckos pick varied sides/trunks
-							double score = origin.distSqr(stand) + this.mob.getRandom().nextDouble() * 4.0D;
-							if (score < bestScore) {
-								bestScore = score;
-								bestTrunk = candidateLog;
-								bestStand = stand;
-								bestDir = side.getOpposite(); // direction FROM stand INTO trunk
-								int maxClimb = Math.min(climbableHeight - 1, 20);
-								// Pick full tall climb height up to canopy ceiling (not capped at 4-6 blocks!)
-								int minClimb = Math.min(2, maxClimb);
-								int chosenH = minClimb + this.mob.getRandom().nextInt(Math.max(1, maxClimb - minClimb + 1));
-								bestTargetY = stand.getY() + chosenH + 0.35D;
-							}
-						}
+			for (Direction side : HORIZONTAL_DIRS) {
+				BlockPos stand = anchor.relative(side);
+				BlockPos floor = stand.below();
+				if (level.getBlockState(floor).getCollisionShape(level, floor).isEmpty()) {
+					continue;
+				}
+				if (!level.getBlockState(stand).getCollisionShape(level, stand).isEmpty()
+					|| !level.getBlockState(stand.above()).getCollisionShape(level, stand.above()).isEmpty()) {
+					continue;
+				}
+				int climbableHeight = 0;
+				for (int h = 0; h < 24; h++) {
+					BlockPos wallAtH = anchor.above(h);
+					BlockPos airAtH = stand.above(h);
+					if (this.mob.isClimbableSurface(wallAtH)
+						&& level.getBlockState(airAtH).getCollisionShape(level, airAtH).isEmpty()) {
+						climbableHeight = h + 1;
+					} else {
 						break;
 					}
 				}
+				if (climbableHeight < 2) {
+					continue;
+				}
+				double score = origin.distSqr(stand) + this.mob.getRandom().nextDouble() * 3.0D;
+				if (score < bestScore) {
+					bestScore = score;
+					bestStand = stand;
+					bestDir = side.getOpposite();
+					bestClimbHeight = climbableHeight;
+				}
 			}
 
-			if (bestTrunk == null || bestStand == null || bestDir == null) {
+			if (bestStand == null || bestDir == null) {
 				return false;
 			}
-			this.trunkBase = bestTrunk;
-			this.standBase = bestStand;
+			this.trunkBase = anchor.immutable();
+			this.standBase = bestStand.immutable();
 			this.climbDir = bestDir;
-			this.targetClimbY = bestTargetY;
+			int maxClimb = Math.min(bestClimbHeight - 1, 20);
+			int minClimb = Math.min(2, maxClimb);
+			int chosenH = this.mob.isBadWeather()
+				? maxClimb
+				: (minClimb + this.mob.getRandom().nextInt(Math.max(1, maxClimb - minClimb + 1)));
+			this.targetClimbY = bestStand.getY() + chosenH + 0.35D;
 			return true;
 		}
 	}

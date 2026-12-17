@@ -88,8 +88,8 @@ public final class CrittersGameTest {
 		});
 	}
 
-	@GameTest(maxTicks = 30)
-	public void climbingCrittersDoNotClimbLeavesOrStone(final GameTestHelper helper) {
+	@GameTest(maxTicks = 40)
+	public void climbingCrittersCanClimbLeavesAndSolidBlocks(final GameTestHelper helper) {
 		for (int x = 1; x <= 3; x++) {
 			for (int y = 2; y <= 4; y++) {
 				helper.setBlock(new BlockPos(x, y, 1), Blocks.OAK_LEAVES);
@@ -99,12 +99,17 @@ public final class CrittersGameTest {
 		GeckoEntity gecko = helper.spawn(ModEntities.GECKO, new BlockPos(2, 2, 2));
 		gecko.setYRot(180.0F);
 		gecko.setDeltaMovement(0.0D, 0.0D, -0.35D);
+		gecko.getMoveControl().setWantedPosition(
+			helper.absolutePos(new BlockPos(2, 4, 1)).getX() + 0.5D,
+			helper.absolutePos(new BlockPos(2, 4, 1)).getY(),
+			helper.absolutePos(new BlockPos(2, 4, 1)).getZ() + 0.5D,
+			1.2D
+		);
 
-		helper.runAfterDelay(10, () -> {
-			if (gecko.isClimbing() || gecko.onClimbable()) {
-				helper.fail("Expected gecko NOT to climb leaves (climbing=" + gecko.isClimbing() + ", face=" + gecko.getClimbFace() + ")");
+		helper.succeedWhen(() -> {
+			if (!gecko.isClimbing() || gecko.getClimbFace() != Direction.NORTH || !gecko.onClimbable()) {
+				helper.fail("Expected gecko to climb NORTH oak leaves wall (climbing=" + gecko.isClimbing() + ", face=" + gecko.getClimbFace() + ")");
 			}
-			helper.succeed();
 		});
 	}
 

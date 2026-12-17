@@ -10,6 +10,7 @@ public class CritterRenderState extends LivingEntityRenderState {
 	public final AnimationState idleAnimationState = new AnimationState();
 	public final AnimationState flyAnimationState = new AnimationState();
 	public int entityId;
+	public float flyAmount;
 	public float climbAmount;
 	public float ceilingAmount;
 	public float descendAmount;
@@ -17,10 +18,12 @@ public class CritterRenderState extends LivingEntityRenderState {
 	public float climbRollDeg;
 	public float climbAnimPos;
 	public float climbAnimSpeed;
-	// Gecko mouth/pounce animation fields
+	// Gecko mouth/pounce & mudskipper blink animation fields
 	public float mouthOpen;
 	public float pounceCrouch;
 	public float pounceWiggle;
 	public boolean pouncing;
 	public float chewPhase;
+	public float leftEyeBlink;
+	public float rightEyeBlink;
 }

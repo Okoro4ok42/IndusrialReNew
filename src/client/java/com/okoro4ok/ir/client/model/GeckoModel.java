@@ -19,6 +19,8 @@ public class GeckoModel extends EntityModel<CritterRenderState> {
 
 	private final ModelPart body;
 	private final ModelPart head;
+	private final ModelPart eyeLeft;
+	private final ModelPart eyeRight;
 	private final ModelPart jaw;
 	private final ModelPart tongue;
 	private final ModelPart tailBase;
@@ -31,6 +33,8 @@ public class GeckoModel extends EntityModel<CritterRenderState> {
 		super(root);
 		this.body = root.getChild("root").getChild("body");
 		this.head = this.body.getChild("head");
+		this.eyeLeft = this.head.getChild("eye_left");
+		this.eyeRight = this.head.getChild("eye_right");
 		this.jaw = this.head.getChild("jaw");
 		this.tongue = this.jaw.getChild("tongue");
 		this.tailBase = this.body.getChild("tail_base");
@@ -52,6 +56,10 @@ public class GeckoModel extends EntityModel<CritterRenderState> {
 			this.head.yRot += Mth.clamp(state.yRot, -28.0F, 28.0F) * Mth.DEG_TO_RAD * 0.45F;
 			this.head.xRot += Mth.clamp(state.xRot, -18.0F, 18.0F) * Mth.DEG_TO_RAD * 0.45F;
 		}
+
+		// Comical mudskipper-style blinking: independent eye turrets roll inward and retract into golden socket!
+		applyMudskipperEyeBlink(this.eyeLeft, state.leftEyeBlink, 1.0F);
+		applyMudskipperEyeBlink(this.eyeRight, state.rightEyeBlink, -1.0F);
 
 		// Fox-like pounce sneak/crouch + expressive S-wave tail wiggle before lunging at slimes
 		if (state.pounceCrouch > 0.01F) {
@@ -88,83 +96,105 @@ public class GeckoModel extends EntityModel<CritterRenderState> {
 		}
 	}
 
+	private static void applyMudskipperEyeBlink(final ModelPart eye, final float blinkValue, final float inwardSign) {
+		if (Math.abs(blinkValue) <= 0.001F) {
+			return;
+		}
+		float retract = Math.max(0.0F, blinkValue);
+		float pop = Math.min(0.0F, blinkValue);
+		eye.x += inwardSign * 0.68F * retract;
+		eye.y += 1.62F * retract + 0.35F * pop;
+		eye.zRot += inwardSign * (68.0F * Mth.DEG_TO_RAD) * retract;
+		eye.xScale = 1.0F - 0.24F * retract;
+		eye.yScale = 1.0F - 0.38F * retract - 0.14F * pop;
+		eye.zScale = 1.0F - 0.12F * retract;
+	}
+
 	public static LayerDefinition createBodyLayer() {
 		MeshDefinition meshdefinition = new MeshDefinition();
 		PartDefinition partdefinition = meshdefinition.getRoot();
 
 		PartDefinition root = partdefinition.addOrReplaceChild("root", CubeListBuilder.create(), PartPose.offset(0.00F, 24.00F, 0.00F));
 
-		// Compact 5x4x5 torso matching video proportions (slightly narrower than head and plump fat tail)
+		// Compact cute Critters-and-Companions torso (5x3.8x6)
 		CubeListBuilder bodyCubes = CubeListBuilder.create();
-		bodyCubes.texOffs(0, 0).addBox(-2.50F, -2.20F, -2.50F, 5.00F, 4.00F, 5.00F, CubeDeformation.NONE);
-		PartDefinition body = root.addOrReplaceChild("body", bodyCubes, PartPose.offset(0.00F, -2.65F, 0.00F));
+		bodyCubes.texOffs(0, 0).addBox(-2.50F, -2.10F, -3.00F, 5.00F, 4.00F, 6.00F, new CubeDeformation(0.00F, -0.10F, 0.00F));
+		PartDefinition body = root.addOrReplaceChild("body", bodyCubes, PartPose.offset(0.00F, -2.55F, 0.00F));
 
-		// Plump butter-gold snout + clean golden eye ridges + separate convex 0.40px eye lenses (ZERO Z-fighting!)
-		CubeDeformation snoutDeform = new CubeDeformation(0.00F, -0.20F, 0.00F);
-		CubeDeformation eyeLensDeform = new CubeDeformation(-0.30F, -0.18F, -0.15F);
+		// Wide flattened golden snout + recessed cranium core (ZERO coplanar faces with eye turrets or jaw -> ZERO Z-fighting!)
 		CubeListBuilder headCubes = CubeListBuilder.create();
-		headCubes.texOffs(22, 0).addBox(-3.00F, -2.25F, -7.00F, 6.00F, 3.00F, 7.00F, snoutDeform);
-		headCubes.texOffs(0, 11).addBox(-3.00F, -4.15F, -5.00F, 2.00F, 5.00F, 5.00F, CubeDeformation.NONE);
-		headCubes.texOffs(16, 11).addBox(1.00F, -4.15F, -5.00F, 2.00F, 5.00F, 5.00F, CubeDeformation.NONE);
-		headCubes.texOffs(0, 43).addBox(-3.72F, -4.05F, -4.95F, 1.00F, 5.00F, 5.00F, eyeLensDeform);
-		headCubes.texOffs(14, 43).addBox(2.72F, -4.05F, -4.95F, 1.00F, 5.00F, 5.00F, eyeLensDeform);
-		PartDefinition head = body.addOrReplaceChild("head", headCubes, PartPose.offset(0.00F, 0.25F, -2.55F));
+		headCubes.texOffs(24, 0).addBox(-3.00F, -2.10F, -6.90F, 6.00F, 3.00F, 3.00F, new CubeDeformation(0.00F, -0.22F, 0.00F));
+		headCubes.texOffs(44, 0).addBox(-2.00F, -2.50F, -4.00F, 4.00F, 3.00F, 4.00F, new CubeDeformation(0.62F, 0.16F, 0.14F));
+		PartDefinition head = body.addOrReplaceChild("head", headCubes, PartPose.offset(0.00F, 0.05F, -2.85F));
 
-		// Hinged ivory-cream lower jaw + compact pink inner tongue (lifts cleanly above ground when eating!)
+		// Independent expressive side eye turrets (roll inward & retract into golden skull for mudskipper blinking!)
+		CubeDeformation eyeTurretDeform = new CubeDeformation(-0.02F, -0.22F, -0.45F);
+		head.addOrReplaceChild(
+			"eye_left",
+			CubeListBuilder.create().texOffs(0, 11).addBox(-1.00F, -2.50F, -2.50F, 2.00F, 5.00F, 5.00F, eyeTurretDeform),
+			PartPose.offset(-2.12F, -1.72F, -2.02F)
+		);
+		head.addOrReplaceChild(
+			"eye_right",
+			CubeListBuilder.create().texOffs(15, 11).addBox(-1.00F, -2.50F, -2.50F, 2.00F, 5.00F, 5.00F, eyeTurretDeform),
+			PartPose.offset(2.12F, -1.72F, -2.02F)
+		);
+
+		// Hinged ivory-cream lower jaw + compact pink inner tongue
 		CubeListBuilder jawCubes = CubeListBuilder.create();
-		jawCubes.texOffs(12, 34).addBox(-3.00F, 0.00F, -6.05F, 6.00F, 1.00F, 6.00F, CubeDeformation.NONE);
-		PartDefinition jaw = head.addOrReplaceChild("jaw", jawCubes, PartPose.offset(0.00F, 0.55F, -0.95F));
+		jawCubes.texOffs(30, 11).addBox(-3.00F, 0.00F, -6.20F, 6.00F, 1.00F, 6.00F, new CubeDeformation(-0.08F, 0.00F, 0.18F));
+		PartDefinition jaw = head.addOrReplaceChild("jaw", jawCubes, PartPose.offset(0.00F, 0.62F, -0.45F));
 		jaw.addOrReplaceChild(
 			"tongue",
-			CubeListBuilder.create().texOffs(0, 34).addBox(-1.00F, -0.45F, -3.00F, 2.00F, 1.00F, 3.00F, new CubeDeformation(-0.15F, -0.15F, 0.00F)),
+			CubeListBuilder.create().texOffs(54, 11).addBox(-1.00F, -0.45F, -3.00F, 2.00F, 1.00F, 3.00F, new CubeDeformation(-0.15F, -0.15F, 0.00F)),
 			PartPose.offset(0.00F, 0.05F, -1.60F)
 		);
 
-		// Plump 6-wide leopard gecko fat tail (bold side saddles at base -> creamy spotted bulb)
+		// Deeply nested plump leopard-gecko fat tail -> ZERO gap in static OR animated bending!
 		CubeListBuilder tailBaseCubes = CubeListBuilder.create();
-		tailBaseCubes.texOffs(32, 11).addBox(-3.00F, -2.10F, 0.00F, 6.00F, 4.00F, 3.00F, CubeDeformation.NONE);
-		PartDefinition tailBase = body.addOrReplaceChild("tail_base", tailBaseCubes, PartPose.offsetAndRotation(0.00F, -0.25F, 2.45F, 0.0873F, 0.00F, 0.00F));
+		tailBaseCubes.texOffs(0, 22).addBox(-3.00F, -2.00F, -0.85F, 6.00F, 4.00F, 4.00F, new CubeDeformation(-0.22F, -0.16F, 0.00F));
+		PartDefinition tailBase = body.addOrReplaceChild("tail_base", tailBaseCubes, PartPose.offsetAndRotation(0.00F, -0.15F, 2.35F, 0.1047F, 0.00F, 0.00F));
 
 		CubeListBuilder tailTipCubes = CubeListBuilder.create();
-		tailTipCubes.texOffs(0, 23).addBox(-3.00F, -2.05F, 0.00F, 6.00F, 4.00F, 4.00F, CubeDeformation.NONE);
-		tailTipCubes.texOffs(22, 23).addBox(-2.00F, -1.55F, 3.95F, 4.00F, 3.00F, 1.00F, CubeDeformation.NONE);
-		tailBase.addOrReplaceChild("tail_tip", tailTipCubes, PartPose.offsetAndRotation(0.00F, -0.05F, 2.95F, 0.1222F, 0.00F, 0.00F));
+		tailTipCubes.texOffs(22, 22).addBox(-3.00F, -2.00F, -1.15F, 6.00F, 4.00F, 5.00F, CubeDeformation.NONE);
+		tailTipCubes.texOffs(46, 22).addBox(-2.00F, -1.50F, 3.20F, 4.00F, 3.00F, 2.00F, CubeDeformation.NONE);
+		tailBase.addOrReplaceChild("tail_tip", tailTipCubes, PartPose.offsetAndRotation(0.00F, -0.05F, 2.55F, 0.1396F, 0.00F, 0.00F));
 
 		CubeDeformation slimLegDeform = new CubeDeformation(0.00F, -0.12F, -0.12F);
 
 		CubeListBuilder legFlCubes = CubeListBuilder.create();
-		legFlCubes.texOffs(44, 28).addBox(-3.60F, 1.04F, -1.50F, 3.00F, 0.00F, 3.00F, CubeDeformation.NONE);
-		PartDefinition legFrontLeft = body.addOrReplaceChild("leg_front_left", legFlCubes, PartPose.offset(-2.40F, 1.45F, -1.50F));
+		legFlCubes.texOffs(42, 34).addBox(-3.55F, 1.05F, -1.50F, 3.00F, 0.00F, 3.00F, CubeDeformation.NONE);
+		PartDefinition legFrontLeft = body.addOrReplaceChild("leg_front_left", legFlCubes, PartPose.offset(-2.40F, 1.45F, -1.75F));
 		legFrontLeft.addOrReplaceChild(
 			"arm_fl_upper",
-			CubeListBuilder.create().texOffs(34, 23).addBox(-2.40F, -0.45F, -0.50F, 3.00F, 1.00F, 1.00F, slimLegDeform),
+			CubeListBuilder.create().texOffs(0, 34).addBox(-2.40F, -0.45F, -0.50F, 3.00F, 1.00F, 1.00F, slimLegDeform),
 			PartPose.offsetAndRotation(0.00F, 0.00F, 0.00F, 0.00F, 0.00F, -0.1920F)
 		);
 
 		CubeListBuilder legFrCubes = CubeListBuilder.create();
-		legFrCubes.texOffs(44, 28).addBox(0.60F, 1.04F, -1.50F, 3.00F, 0.00F, 3.00F, CubeDeformation.NONE);
-		PartDefinition legFrontRight = body.addOrReplaceChild("leg_front_right", legFrCubes, PartPose.offset(2.40F, 1.45F, -1.50F));
+		legFrCubes.texOffs(42, 34).addBox(0.55F, 1.05F, -1.50F, 3.00F, 0.00F, 3.00F, CubeDeformation.NONE);
+		PartDefinition legFrontRight = body.addOrReplaceChild("leg_front_right", legFrCubes, PartPose.offset(2.40F, 1.45F, -1.75F));
 		legFrontRight.addOrReplaceChild(
 			"arm_fr_upper",
-			CubeListBuilder.create().texOffs(44, 23).addBox(-0.60F, -0.45F, -0.50F, 3.00F, 1.00F, 1.00F, slimLegDeform),
+			CubeListBuilder.create().texOffs(10, 34).addBox(-0.60F, -0.45F, -0.50F, 3.00F, 1.00F, 1.00F, slimLegDeform),
 			PartPose.offsetAndRotation(0.00F, 0.00F, 0.00F, 0.00F, 0.00F, 0.1920F)
 		);
 
 		CubeListBuilder legBlCubes = CubeListBuilder.create();
-		legBlCubes.texOffs(44, 28).addBox(-3.60F, 1.04F, -1.50F, 3.00F, 0.00F, 3.00F, CubeDeformation.NONE);
-		PartDefinition legBackLeft = body.addOrReplaceChild("leg_back_left", legBlCubes, PartPose.offset(-2.40F, 1.45F, 1.55F));
+		legBlCubes.texOffs(42, 34).addBox(-3.55F, 1.05F, -1.50F, 3.00F, 0.00F, 3.00F, CubeDeformation.NONE);
+		PartDefinition legBackLeft = body.addOrReplaceChild("leg_back_left", legBlCubes, PartPose.offset(-2.40F, 1.45F, 1.60F));
 		legBackLeft.addOrReplaceChild(
 			"arm_bl_upper",
-			CubeListBuilder.create().texOffs(54, 23).addBox(-2.40F, -0.45F, -0.50F, 3.00F, 1.00F, 1.00F, slimLegDeform),
+			CubeListBuilder.create().texOffs(20, 34).addBox(-2.40F, -0.45F, -0.50F, 3.00F, 1.00F, 1.00F, slimLegDeform),
 			PartPose.offsetAndRotation(0.00F, 0.00F, 0.00F, 0.00F, 0.00F, -0.1920F)
 		);
 
 		CubeListBuilder legBrCubes = CubeListBuilder.create();
-		legBrCubes.texOffs(44, 28).addBox(0.60F, 1.04F, -1.50F, 3.00F, 0.00F, 3.00F, CubeDeformation.NONE);
-		PartDefinition legBackRight = body.addOrReplaceChild("leg_back_right", legBrCubes, PartPose.offset(2.40F, 1.45F, 1.55F));
+		legBrCubes.texOffs(42, 34).addBox(0.55F, 1.05F, -1.50F, 3.00F, 0.00F, 3.00F, CubeDeformation.NONE);
+		PartDefinition legBackRight = body.addOrReplaceChild("leg_back_right", legBrCubes, PartPose.offset(2.40F, 1.45F, 1.60F));
 		legBackRight.addOrReplaceChild(
 			"arm_br_upper",
-			CubeListBuilder.create().texOffs(34, 28).addBox(-0.60F, -0.45F, -0.50F, 3.00F, 1.00F, 1.00F, slimLegDeform),
+			CubeListBuilder.create().texOffs(30, 34).addBox(-0.60F, -0.45F, -0.50F, 3.00F, 1.00F, 1.00F, slimLegDeform),
 			PartPose.offsetAndRotation(0.00F, 0.00F, 0.00F, 0.00F, 0.00F, 0.1920F)
 		);
 

@@ -22,6 +22,7 @@ import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
+import net.minecraft.world.entity.ai.util.DefaultRandomPos;
 import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.entity.monster.cubemob.Slime;
 import net.minecraft.world.item.ItemStack;
@@ -47,7 +48,12 @@ public class GeckoEntity extends AbstractClimbingCritterEntity {
 		EntityDataSerializers.BYTE
 	);
 
-	// Client-side smoothed pounce, wiggle, mouth & chew animation state
+	private static final int BLINK_NONE = 0;
+	private static final int BLINK_BOTH = 1;
+	private static final int BLINK_LEFT_THEN_RIGHT = 2;
+	private static final int BLINK_RIGHT_THEN_LEFT = 3;
+
+	// Client-side smoothed pounce, wiggle, mouth, chew & comical mudskipper blink animation state
 	private float prevPounceCrouch;
 	private float pounceCrouch;
 	private float prevPounceWiggle;
@@ -56,6 +62,13 @@ public class GeckoEntity extends AbstractClimbingCritterEntity {
 	private float mouthOpen;
 	private float prevChewPhase;
 	private float chewPhase;
+	private float prevLeftEyeBlink;
+	private float leftEyeBlink;
+	private float prevRightEyeBlink;
+	private float rightEyeBlink;
+	private int blinkCooldown = 45;
+	private int blinkMode = BLINK_NONE;
+	private int blinkTick;
 
 	public GeckoEntity(final EntityType<? extends Animal> entityType, final Level level) {
 		super(entityType, level);
@@ -81,7 +94,7 @@ public class GeckoEntity extends AbstractClimbingCritterEntity {
 
 	@Override
 	protected Goal createMoveGoal() {
-		return new WaterAvoidingRandomStrollGoal(this, 1.05D);
+		return new HomeTreeStrollGoal(this, 1.05D);
 	}
 
 	@Override
@@ -112,7 +125,89 @@ public class GeckoEntity extends AbstractClimbingCritterEntity {
 		super.tick();
 		if (this.level().isClientSide()) {
 			this.updateClientHuntAnimation();
+			this.updateClientMudskipperBlink();
 		}
+	}
+
+	private void updateClientMudskipperBlink() {
+		this.prevLeftEyeBlink = this.leftEyeBlink;
+		this.prevRightEyeBlink = this.rightEyeBlink;
+
+		if (this.blinkMode == BLINK_NONE) {
+			this.leftEyeBlink = 0.0F;
+			this.rightEyeBlink = 0.0F;
+			if (this.blinkCooldown > 0) {
+				this.blinkCooldown--;
+			} else if (!this.isPouncing()) {
+				// Randomly pick simultaneous blink (~45%) or alternating one-eye-then-the-other (~55%)!
+				int roll = this.random.nextInt(100);
+				if (roll < 45) {
+					this.blinkMode = BLINK_BOTH;
+				} else if (roll < 73) {
+					this.blinkMode = BLINK_LEFT_THEN_RIGHT;
+				} else {
+					this.blinkMode = BLINK_RIGHT_THEN_LEFT;
+				}
+				this.blinkTick = 0;
+			}
+			return;
+		}
+
+		this.blinkTick++;
+		switch (this.blinkMode) {
+			case BLINK_BOTH -> {
+				float v = evalMudskipperBlink(this.blinkTick);
+				this.leftEyeBlink = v;
+				this.rightEyeBlink = v;
+				if (this.blinkTick >= 11) {
+					this.finishBlinkSequence();
+				}
+			}
+			case BLINK_LEFT_THEN_RIGHT -> {
+				this.leftEyeBlink = evalMudskipperBlink(this.blinkTick);
+				this.rightEyeBlink = evalMudskipperBlink(this.blinkTick - 12);
+				if (this.blinkTick >= 23) {
+					this.finishBlinkSequence();
+				}
+			}
+			case BLINK_RIGHT_THEN_LEFT -> {
+				this.rightEyeBlink = evalMudskipperBlink(this.blinkTick);
+				this.leftEyeBlink = evalMudskipperBlink(this.blinkTick - 12);
+				if (this.blinkTick >= 23) {
+					this.finishBlinkSequence();
+				}
+			}
+			default -> this.finishBlinkSequence();
+		}
+	}
+
+	private void finishBlinkSequence() {
+		this.blinkMode = BLINK_NONE;
+		this.blinkTick = 0;
+		this.leftEyeBlink = 0.0F;
+		this.rightEyeBlink = 0.0F;
+		this.blinkCooldown = 45 + this.random.nextInt(70);
+	}
+
+	private static float evalMudskipperBlink(final int t) {
+		return switch (t) {
+			case 1 -> 0.45F;
+			case 2 -> 0.90F;
+			case 3, 4, 5 -> 1.00F;
+			case 6 -> 0.78F;
+			case 7 -> 0.28F;
+			case 8 -> -0.16F;
+			case 9 -> -0.05F;
+			default -> 0.0F;
+		};
+	}
+
+	public float getLeftEyeBlink(final float partialTicks) {
+		return Mth.lerp(partialTicks, this.prevLeftEyeBlink, this.leftEyeBlink);
+	}
+
+	public float getRightEyeBlink(final float partialTicks) {
+		return Mth.lerp(partialTicks, this.prevRightEyeBlink, this.rightEyeBlink);
 	}
 
 	private void updateClientHuntAnimation() {
@@ -227,7 +322,8 @@ public class GeckoEntity extends AbstractClimbingCritterEntity {
 				this.cooldown--;
 				return false;
 			}
-			if (this.gecko.isBaby() || this.gecko.isClimbing() || this.gecko.isInWater()) {
+			// Never leave the tree to hunt on the ground during rain or thunderstorms!
+			if (this.gecko.isBaby() || this.gecko.isClimbing() || this.gecko.isInWater() || this.gecko.isBadWeather()) {
 				return false;
 			}
 			this.targetSlime = this.findNearbySmallSlime();
@@ -405,6 +501,54 @@ public class GeckoEntity extends AbstractClimbingCritterEntity {
 			return slimes.stream()
 				.min(Comparator.comparingDouble(this.gecko::distanceToSqr))
 				.orElse(null);
+		}
+	}
+
+	/**
+	 * Keeps the gecko's scheduled clear-weather ground outings localized around its home tree
+	 * (bee-like home tether), and immediately stops strolling if rain/thunder begins.
+	 */
+	private static final class HomeTreeStrollGoal extends WaterAvoidingRandomStrollGoal {
+		private final GeckoEntity gecko;
+
+		private HomeTreeStrollGoal(final GeckoEntity gecko, final double speed) {
+			super(gecko, speed);
+			this.gecko = gecko;
+			this.setInterval(24);
+		}
+
+		@Override
+		public boolean canUse() {
+			if (this.gecko.isBadWeather() || this.gecko.isClimbing()) {
+				return false;
+			}
+			return super.canUse();
+		}
+
+		@Override
+		public boolean canContinueToUse() {
+			return !this.gecko.isBadWeather() && !this.gecko.isClimbing() && super.canContinueToUse();
+		}
+
+		@Override
+		protected @Nullable Vec3 getPosition() {
+			BlockPos home = this.gecko.getHomeTreePos();
+			if (home != null) {
+				Vec3 homeCenter = Vec3.atBottomCenterOf(home);
+				double distSq = this.gecko.position().distanceToSqr(homeCenter);
+				if (distSq > 9.0D * 9.0D) {
+					Vec3 towardsHome = DefaultRandomPos.getPosTowards(this.gecko, 8, 4, homeCenter, Mth.HALF_PI);
+					if (towardsHome != null) {
+						return towardsHome;
+					}
+				}
+				// Pick a playful scurry spot within ~7 blocks of the home tree
+				Vec3 aroundHome = DefaultRandomPos.getPosTowards(this.gecko, 7, 3, homeCenter, Mth.PI);
+				if (aroundHome != null && aroundHome.distanceToSqr(homeCenter) <= 9.5D * 9.5D) {
+					return aroundHome;
+				}
+			}
+			return super.getPosition();
 		}
 	}
 }

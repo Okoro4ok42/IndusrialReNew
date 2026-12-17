@@ -7,6 +7,7 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.ItemTags;
+import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.AgeableMob;
@@ -34,6 +35,8 @@ import org.jspecify.annotations.Nullable;
  */
 public class ToucanEntity extends AbstractCritterEntity {
 	public final AnimationState flyAnimationState = new AnimationState();
+	private float prevFlyAmount;
+	private float flyAmount;
 
 	public ToucanEntity(final EntityType<? extends Animal> entityType, final Level level) {
 		super(entityType, level);
@@ -86,7 +89,15 @@ public class ToucanEntity extends AbstractCritterEntity {
 	@Override
 	protected void updateAnimationStates() {
 		super.updateAnimationStates();
-		this.flyAnimationState.animateWhen(this.isFlying(), this.tickCount);
+		boolean flying = this.isFlying();
+		this.flyAnimationState.animateWhen(flying, this.tickCount);
+		this.prevFlyAmount = this.flyAmount;
+		float target = flying ? 1.0F : 0.0F;
+		this.flyAmount = Mth.clamp(this.flyAmount + Mth.clamp(target - this.flyAmount, -0.22F, 0.22F), 0.0F, 1.0F);
+	}
+
+	public float getFlyAmount(final float partialTicks) {
+		return Mth.lerp(partialTicks, this.prevFlyAmount, this.flyAmount);
 	}
 
 	@Override

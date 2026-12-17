@@ -52,8 +52,10 @@ public class CritterRenderer<T extends AbstractCritterEntity, M extends EntityMo
 
 		if (entity instanceof ToucanEntity toucan) {
 			state.flyAnimationState.copyFrom(toucan.flyAnimationState);
+			state.flyAmount = toucan.getFlyAmount(partialTicks);
 		} else {
 			state.flyAnimationState.stop();
+			state.flyAmount = 0.0F;
 		}
 
 		if (entity instanceof AbstractClimbingCritterEntity climber) {
@@ -80,12 +82,16 @@ public class CritterRenderer<T extends AbstractCritterEntity, M extends EntityMo
 			state.pounceWiggle = gecko.getPounceWiggle(partialTicks);
 			state.pouncing = gecko.isPouncing();
 			state.chewPhase = gecko.getChewPhase(partialTicks);
+			state.leftEyeBlink = gecko.getLeftEyeBlink(partialTicks);
+			state.rightEyeBlink = gecko.getRightEyeBlink(partialTicks);
 		} else {
 			state.mouthOpen = 0.0F;
 			state.pounceCrouch = 0.0F;
 			state.pounceWiggle = 0.0F;
 			state.pouncing = false;
 			state.chewPhase = 0.0F;
+			state.leftEyeBlink = 0.0F;
+			state.rightEyeBlink = 0.0F;
 		}
 	}
 
