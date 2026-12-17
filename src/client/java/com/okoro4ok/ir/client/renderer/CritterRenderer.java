@@ -58,12 +58,16 @@ public class CritterRenderer<T extends AbstractCritterEntity, M extends EntityMo
 
 		if (entity instanceof AbstractClimbingCritterEntity climber) {
 			state.climbAmount = climber.getClimbAmount(partialTicks);
+			state.ceilingAmount = climber.getCeilingAmount(partialTicks);
+			state.descendAmount = climber.getDescendAmount(partialTicks);
 			state.climbWallYaw = climber.getClimbWallYaw();
 			state.climbRollDeg = climber.getClimbRollDeg(partialTicks);
 			state.climbAnimPos = climber.getClimbAnimPos(partialTicks);
 			state.climbAnimSpeed = climber.getClimbAnimSpeed(partialTicks);
 		} else {
 			state.climbAmount = 0.0F;
+			state.ceilingAmount = 0.0F;
+			state.descendAmount = 0.0F;
 			state.climbWallYaw = 0.0F;
 			state.climbRollDeg = 0.0F;
 			state.climbAnimPos = 0.0F;
@@ -93,7 +97,15 @@ public class CritterRenderer<T extends AbstractCritterEntity, M extends EntityMo
 		final float entityScale
 	) {
 		float climb = state.climbAmount;
-		if (climb > 0.001F && state.deathTime <= 0.0F) {
+		float ceiling = state.ceilingAmount;
+		if (ceiling > 0.001F && ceiling >= climb && state.deathTime <= 0.0F) {
+			super.setupRotations(state, poseStack, bodyRot, entityScale);
+			float safeScale = Math.max(0.1F, entityScale);
+			float ceilingLift = (state.boundingBoxHeight * 0.92F) / safeScale;
+			poseStack.translate(0.0F, ceilingLift * ceiling, 0.0F);
+			// Flip smoothly upside-down (180 degrees) so feet cling cleanly to the ceiling above!
+			poseStack.rotateDegrees(Axis.ZP, 180.0F * ceiling);
+		} else if (climb > 0.001F && state.deathTime <= 0.0F) {
 			float effectiveBodyRot = Mth.rotLerp(climb, bodyRot, state.climbWallYaw);
 			super.setupRotations(state, poseStack, effectiveBodyRot, entityScale);
 			float safeScale = Math.max(0.1F, entityScale);
@@ -101,9 +113,10 @@ public class CritterRenderer<T extends AbstractCritterEntity, M extends EntityMo
 			float centerLift = (state.boundingBoxHeight * 0.60F) / safeScale;
 			poseStack.translate(0.0F, centerLift * climb, -wallOffset * climb);
 			poseStack.rotateDegrees(Axis.XP, 90.0F * climb);
-			if (Math.abs(state.climbRollDeg) > 0.1F) {
-				// Subtle yaw within the vertical wall plane when crawling diagonally along bark/foliage
-				poseStack.rotateDegrees(Axis.YP, state.climbRollDeg * climb);
+			// Turn head-first downward (180 degrees in wall plane) when descending, plus diagonal bark roll
+			float wallSpin = state.descendAmount * 180.0F + state.climbRollDeg;
+			if (Math.abs(wallSpin) > 0.1F) {
+				poseStack.rotateDegrees(Axis.YP, wallSpin * climb);
 			}
 		} else {
 			super.setupRotations(state, poseStack, bodyRot, entityScale);

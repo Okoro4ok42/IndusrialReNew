@@ -11,6 +11,8 @@ public class CritterRenderState extends LivingEntityRenderState {
 	public final AnimationState flyAnimationState = new AnimationState();
 	public int entityId;
 	public float climbAmount;
+	public float ceilingAmount;
+	public float descendAmount;
 	public float climbWallYaw;
 	public float climbRollDeg;
 	public float climbAnimPos;

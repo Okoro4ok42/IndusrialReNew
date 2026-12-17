@@ -205,7 +205,7 @@ public class GeckoEntity extends AbstractClimbingCritterEntity {
 		private static final double DETECT_RANGE = 7.5D;
 		private static final double POUNCE_TRIGGER_DIST = 3.6D;
 		private static final int MAX_STALK_TICKS = 60;
-		private static final int CROUCH_WIGGLE_TICKS = 16;
+		private static final int CROUCH_WIGGLE_TICKS = 22;
 		private static final int MAX_POUNCE_TICKS = 22;
 		private static final int CHEW_TICKS = 18;
 		private static final int HUNT_COOLDOWN_TICKS = 100;

@@ -31,17 +31,25 @@ public abstract class AbstractClimbingCritterEntity extends AbstractCritterEntit
 		AbstractClimbingCritterEntity.class,
 		EntityDataSerializers.BYTE
 	);
+	private static final EntityDataAccessor<Boolean> DATA_CLIMB_DESCENDING = SynchedEntityData.defineId(
+		AbstractClimbingCritterEntity.class,
+		EntityDataSerializers.BOOLEAN
+	);
 
 	private static final Direction[] HORIZONTAL_DIRS = {
 		Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST
 	};
 
-	// Server-side flag when intentionally perched still on a vertical tree trunk
+	// Server-side flag when gravity is suspended (perched on vertical trunk or crawling upside-down on ceiling)
 	private boolean perchedOnTrunk;
 
-	// Client-side smoothed trunk climbing animation state
+	// Client-side smoothed trunk & ceiling climbing animation state
 	private float prevClimbAmount;
 	private float climbAmount;
+	private float prevCeilingAmount;
+	private float ceilingAmount;
+	private float prevDescendAmount;
+	private float descendAmount;
 	private float climbWallYaw;
 	private float prevClimbRollDeg;
 	private float climbRollDeg;
@@ -58,6 +66,7 @@ public abstract class AbstractClimbingCritterEntity extends AbstractCritterEntit
 	protected void defineSynchedData(final SynchedEntityData.Builder builder) {
 		super.defineSynchedData(builder);
 		builder.define(DATA_CLIMB_FACE, (byte) 0);
+		builder.define(DATA_CLIMB_DESCENDING, false);
 	}
 
 	@Override
@@ -79,18 +88,37 @@ public abstract class AbstractClimbingCritterEntity extends AbstractCritterEntit
 		return this.entityData.get(DATA_CLIMB_FACE) != 0;
 	}
 
+	public boolean isClimbingCeiling() {
+		return this.entityData.get(DATA_CLIMB_FACE) == (byte) Direction.UP.get3DDataValue();
+	}
+
+	public boolean isClimbDescending() {
+		return this.entityData.get(DATA_CLIMB_DESCENDING);
+	}
+
+	protected void setClimbDescending(final boolean descending) {
+		if (this.entityData.get(DATA_CLIMB_DESCENDING) != descending) {
+			this.entityData.set(DATA_CLIMB_DESCENDING, descending);
+		}
+	}
+
 	public @Nullable Direction getClimbFace() {
 		byte raw = this.entityData.get(DATA_CLIMB_FACE);
-		if (raw < 2 || raw > 5) {
+		if (raw < 1 || raw > 5) {
 			return null;
 		}
 		return Direction.from3DDataValue(raw);
 	}
 
 	protected void setClimbFace(final @Nullable Direction face) {
-		byte value = face != null && face.getAxis().isHorizontal() ? (byte) face.get3DDataValue() : (byte) 0;
+		byte value = (face != null && (face == Direction.UP || face.getAxis().isHorizontal()))
+			? (byte) face.get3DDataValue()
+			: (byte) 0;
 		if (this.entityData.get(DATA_CLIMB_FACE) != value) {
 			this.entityData.set(DATA_CLIMB_FACE, value);
+		}
+		if (value == 0 || value == (byte) Direction.UP.get3DDataValue()) {
+			this.setClimbDescending(false);
 		}
 	}
 
@@ -149,6 +177,18 @@ public abstract class AbstractClimbingCritterEntity extends AbstractCritterEntit
 			return;
 		}
 
+		// Upside-down ceiling clinging: stay attached as long as a solid ceiling block sits directly overhead
+		if (current == Direction.UP) {
+			if (this.hasCeilingAbove()) {
+				this.setPerchedOnTrunk(true);
+				this.resetFallDistance();
+				return;
+			}
+			this.setPerchedOnTrunk(false);
+			this.setClimbFace(null);
+			return;
+		}
+
 		// Safety guard: never stay gravity-disabled unless an actual wooden log is flush beside us
 		if (this.perchedOnTrunk) {
 			if (current != null && this.hasAdjacentLog(current)) {
@@ -173,6 +213,37 @@ public abstract class AbstractClimbingCritterEntity extends AbstractCritterEntit
 		} else {
 			this.setClimbFace(null);
 		}
+	}
+
+	/**
+	 * Checks whether any solid collidable block (tree branch, leaves canopy, planks, stone, glass, etc.)
+	 * sits directly above the gecko so it can cling and walk upside-down on ceilings.
+	 */
+	protected boolean hasCeilingAbove() {
+		AABB box = this.getBoundingBox();
+		double shrink = 0.08D;
+		double minY = box.maxY + 0.005D;
+		double maxY = box.maxY + 0.28D;
+		Level level = this.level();
+		int x0 = Mth.floor(box.minX + shrink);
+		int x1 = Mth.floor(box.maxX - shrink);
+		int y0 = Mth.floor(minY);
+		int y1 = Mth.floor(maxY);
+		int z0 = Mth.floor(box.minZ + shrink);
+		int z1 = Mth.floor(box.maxZ - shrink);
+		BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+		for (int x = x0; x <= x1; x++) {
+			for (int y = y0; y <= y1; y++) {
+				for (int z = z0; z <= z1; z++) {
+					cursor.set(x, y, z);
+					BlockState state = level.getBlockState(cursor);
+					if (!state.getCollisionShape(level, cursor).isEmpty()) {
+						return true;
+					}
+				}
+			}
+		}
+		return false;
 	}
 
 	private @Nullable Direction detectBestLogFace() {
@@ -241,9 +312,18 @@ public abstract class AbstractClimbingCritterEntity extends AbstractCritterEntit
 
 	private void updateClientClimbInterpolation() {
 		this.prevClimbAmount = this.climbAmount;
+		this.prevCeilingAmount = this.ceilingAmount;
+		this.prevDescendAmount = this.descendAmount;
 		Direction face = this.getClimbFace();
-		float target = face != null ? 1.0F : 0.0F;
-		this.climbAmount = Mth.clamp(this.climbAmount + Mth.clamp(target - this.climbAmount, -0.22F, 0.22F), 0.0F, 1.0F);
+		boolean onWall = face != null && face.getAxis().isHorizontal();
+		boolean onCeiling = face == Direction.UP;
+
+		float targetWall = onWall ? 1.0F : 0.0F;
+		float targetCeil = onCeiling ? 1.0F : 0.0F;
+		float targetDesc = (onWall && this.isClimbDescending()) ? 1.0F : 0.0F;
+		this.climbAmount = Mth.clamp(this.climbAmount + Mth.clamp(targetWall - this.climbAmount, -0.22F, 0.22F), 0.0F, 1.0F);
+		this.ceilingAmount = Mth.clamp(this.ceilingAmount + Mth.clamp(targetCeil - this.ceilingAmount, -0.20F, 0.20F), 0.0F, 1.0F);
+		this.descendAmount = Mth.clamp(this.descendAmount + Mth.clamp(targetDesc - this.descendAmount, -0.18F, 0.18F), 0.0F, 1.0F);
 
 		double dx = this.getX() - this.xo;
 		double dy = this.getY() - this.yo;
@@ -251,7 +331,7 @@ public abstract class AbstractClimbingCritterEntity extends AbstractCritterEntit
 
 		this.prevClimbRollDeg = this.climbRollDeg;
 		float targetRoll = 0.0F;
-		if (face != null) {
+		if (onWall) {
 			float targetYaw = face.toYRot();
 			if (this.prevClimbAmount <= 0.01F) {
 				this.climbWallYaw = targetYaw;
@@ -278,12 +358,20 @@ public abstract class AbstractClimbingCritterEntity extends AbstractCritterEntit
 		this.climbAnimPos += climbDist * 4.2F;
 
 		this.prevClimbAnimSpeed = this.climbAnimSpeed;
-		float targetSpeed = face != null ? Mth.clamp(climbDist * 8.0F, 0.0F, 1.0F) : 0.0F;
+		float targetSpeed = (onWall || onCeiling) ? Mth.clamp(climbDist * 8.0F, 0.0F, 1.0F) : 0.0F;
 		this.climbAnimSpeed += (targetSpeed - this.climbAnimSpeed) * 0.42F;
 	}
 
 	public float getClimbAmount(final float partialTicks) {
 		return Mth.lerp(partialTicks, this.prevClimbAmount, this.climbAmount);
+	}
+
+	public float getCeilingAmount(final float partialTicks) {
+		return Mth.lerp(partialTicks, this.prevCeilingAmount, this.ceilingAmount);
+	}
+
+	public float getDescendAmount(final float partialTicks) {
+		return Mth.lerp(partialTicks, this.prevDescendAmount, this.descendAmount);
 	}
 
 	public float getClimbWallYaw() {
@@ -311,6 +399,7 @@ public abstract class AbstractClimbingCritterEntity extends AbstractCritterEntit
 		private enum Phase {
 			APPROACH,
 			CLIMB_UP,
+			CEILING_CRAWL,
 			PERCH,
 			CLIMB_DOWN
 		}
@@ -320,6 +409,9 @@ public abstract class AbstractClimbingCritterEntity extends AbstractCritterEntit
 		private @Nullable BlockPos standBase;
 		private @Nullable Direction climbDir;
 		private double targetClimbY;
+		private double ceilingDirX;
+		private double ceilingDirZ;
+		private int ceilingDuration;
 		private Phase phase = Phase.APPROACH;
 		private int phaseTicks;
 		private int perchDuration;
@@ -341,7 +433,7 @@ public abstract class AbstractClimbingCritterEntity extends AbstractCritterEntit
 				this.cooldown--;
 				return false;
 			}
-			// High affinity: checks frequently so lizards eagerly seek out nearby trees
+			// High affinity: checks frequently so geckos eagerly seek out nearby trees
 			if (this.mob.getRandom().nextInt(6) != 0) {
 				return false;
 			}
@@ -358,9 +450,10 @@ public abstract class AbstractClimbingCritterEntity extends AbstractCritterEntit
 			}
 			return switch (this.phase) {
 				case APPROACH -> this.phaseTicks < 140 && this.stuckTicks < 24;
-				case CLIMB_UP -> this.phaseTicks < 100 && this.stuckTicks < 18;
+				case CLIMB_UP -> this.phaseTicks < 360 && this.stuckTicks < 24;
+				case CEILING_CRAWL -> this.phaseTicks < this.ceilingDuration && this.mob.hasCeilingAbove();
 				case PERCH -> this.phaseTicks < this.perchDuration && this.mob.hasAdjacentLog(this.climbDir);
-				case CLIMB_DOWN -> this.phaseTicks < 100 && !this.mob.onGround() && this.mob.hasAdjacentLog(this.climbDir);
+				case CLIMB_DOWN -> this.phaseTicks < 360 && !this.mob.onGround() && this.mob.hasAdjacentLog(this.climbDir);
 			};
 		}
 
@@ -370,12 +463,13 @@ public abstract class AbstractClimbingCritterEntity extends AbstractCritterEntit
 			this.phaseTicks = 0;
 			this.stuckTicks = 0;
 			this.lastProgressPos = this.mob.position();
+			this.mob.setClimbDescending(false);
 			this.navigateToTrunkEdge();
 		}
 
 		private void navigateToTrunkEdge() {
 			if (this.trunkBase != null && this.standBase != null && this.climbDir != null) {
-				// Aim right against the trunk bark face so GroundPathNavigation brings the lizard flush to the log
+				// Aim right against the trunk bark face so GroundPathNavigation brings the gecko flush to the log
 				double tx = this.trunkBase.getX() + 0.5D - this.climbDir.getStepX() * 0.72D;
 				double tz = this.trunkBase.getZ() + 0.5D - this.climbDir.getStepZ() * 0.72D;
 				this.mob.getNavigation().moveTo(tx, this.standBase.getY(), tz, 1.15D);
@@ -392,6 +486,7 @@ public abstract class AbstractClimbingCritterEntity extends AbstractCritterEntit
 			switch (this.phase) {
 				case APPROACH -> this.tickApproach();
 				case CLIMB_UP -> this.tickClimbUp();
+				case CEILING_CRAWL -> this.tickCeilingCrawl();
 				case PERCH -> this.tickPerch();
 				case CLIMB_DOWN -> this.tickClimbDown();
 			}
@@ -433,14 +528,25 @@ public abstract class AbstractClimbingCritterEntity extends AbstractCritterEntit
 
 		private void tickClimbUp() {
 			this.mob.getNavigation().stop();
+			this.mob.setClimbDescending(false);
 			this.faceIntoTrunk(this.climbDir);
 
-			// Check if ceiling / overhanging leaves directly above would block further climb
-			BlockPos headAbove = BlockPos.containing(this.mob.getX(), this.mob.getBoundingBox().maxY + 0.25D, this.mob.getZ());
-			boolean blockedAbove = !this.mob.level().getBlockState(headAbove).getCollisionShape(this.mob.level(), headAbove).isEmpty();
-
+			// Check if ceiling / overhanging canopy leaves / branch directly above would allow upside-down ceiling crawl!
+			boolean ceilingOverhead = this.mob.hasCeilingAbove();
 			boolean reachedHeight = this.mob.getY() >= this.targetClimbY;
-			if ((reachedHeight || blockedAbove) && this.mob.hasAdjacentLog(this.climbDir) && !this.mob.onGround()) {
+
+			if (ceilingOverhead && !this.mob.onGround()) {
+				// Enthusiastically transition onto the underside of branches/canopy/ceilings to crawl upside-down!
+				if (this.tryEnterCeilingCrawl()) {
+					return;
+				}
+				if (this.mob.hasAdjacentLog(this.climbDir)) {
+					this.enterPerch();
+					return;
+				}
+			}
+
+			if (reachedHeight && this.mob.hasAdjacentLog(this.climbDir) && !this.mob.onGround()) {
 				this.enterPerch();
 				return;
 			}
@@ -457,7 +563,7 @@ public abstract class AbstractClimbingCritterEntity extends AbstractCritterEntit
 				this.mob.resetFallDistance();
 			}
 
-			// Press straight into the wooden log center and ascend smoothly — zero MoveControl spinning!
+			// Press straight into the wooden log center and ascend smoothly up to ANY trunk height!
 			double pushX;
 			double pushZ;
 			if (onLog) {
@@ -474,7 +580,7 @@ public abstract class AbstractClimbingCritterEntity extends AbstractCritterEntit
 			this.mob.setDeltaMovement(pushX, climbY, pushZ);
 
 			if (this.phaseTicks % 12 == 0) {
-				if (onLog && Math.abs(this.mob.getY() - this.lastProgressPos.y) < 0.15D) {
+				if (onLog && Math.abs(this.mob.getY() - this.lastProgressPos.y) < 0.10D) {
 					this.stuckTicks += 12;
 				} else {
 					this.stuckTicks = 0;
@@ -483,10 +589,88 @@ public abstract class AbstractClimbingCritterEntity extends AbstractCritterEntit
 			}
 		}
 
+		private boolean tryEnterCeilingCrawl() {
+			if (this.climbDir == null) {
+				return false;
+			}
+			Level level = this.mob.level();
+			BlockPos cur = this.mob.blockPosition();
+			// Prefer crawling outward away from the trunk under canopy/ceiling blocks
+			Direction outward = this.climbDir.getOpposite();
+			Direction[] candidates = { outward, outward.getClockWise(), outward.getCounterClockWise() };
+			for (Direction d : candidates) {
+				BlockPos next = cur.relative(d);
+				BlockPos ceil = next.above();
+				if (level.getBlockState(next).getCollisionShape(level, next).isEmpty()
+					&& !level.getBlockState(ceil).getCollisionShape(level, ceil).isEmpty()) {
+					this.phase = Phase.CEILING_CRAWL;
+					this.phaseTicks = 0;
+					this.ceilingDuration = 55 + this.mob.getRandom().nextInt(65);
+					this.ceilingDirX = d.getStepX();
+					this.ceilingDirZ = d.getStepZ();
+					this.mob.setClimbDescending(false);
+					this.mob.setClimbFace(Direction.UP);
+					this.mob.setPerchedOnTrunk(true);
+					return true;
+				}
+			}
+			return false;
+		}
+
+		private void tickCeilingCrawl() {
+			this.mob.getNavigation().stop();
+			this.mob.setClimbFace(Direction.UP);
+			this.mob.setPerchedOnTrunk(true);
+			this.mob.resetFallDistance();
+
+			// First half: scuttle outward upside-down under ceiling/branches; second half: scuttle back toward trunk to descend!
+			boolean returningToTrunk = this.phaseTicks > (this.ceilingDuration * 2) / 3;
+			double dirX = returningToTrunk ? -this.ceilingDirX : this.ceilingDirX;
+			double dirZ = returningToTrunk ? -this.ceilingDirZ : this.ceilingDirZ;
+
+			// Brief upside-down pause in the middle to hang and look around!
+			boolean pausingUpsideDown = this.phaseTicks > this.ceilingDuration / 3 && this.phaseTicks <= (this.ceilingDuration * 2) / 3;
+			if (pausingUpsideDown) {
+				this.mob.setDeltaMovement(0.0D, 0.04D, 0.0D);
+				return;
+			}
+
+			// Check if ceiling continues ahead; if edge is reached, turn around back toward trunk
+			BlockPos ahead = BlockPos.containing(this.mob.getX() + dirX * 0.55D, this.mob.getY(), this.mob.getZ() + dirZ * 0.55D);
+			BlockPos ceilAhead = ahead.above();
+			Level level = this.mob.level();
+			boolean hasCeilAhead = !level.getBlockState(ceilAhead).getCollisionShape(level, ceilAhead).isEmpty();
+			boolean openAhead = level.getBlockState(ahead).getCollisionShape(level, ahead).isEmpty();
+
+			if (!returningToTrunk && (!hasCeilAhead || !openAhead)) {
+				this.phaseTicks = Math.max(this.phaseTicks, (this.ceilingDuration * 2) / 3 + 1);
+				this.mob.setDeltaMovement(0.0D, 0.04D, 0.0D);
+				return;
+			}
+
+			// Reached back against the trunk while returning — seamlessly transition to head-first CLIMB_DOWN!
+			if (returningToTrunk && this.climbDir != null && this.mob.hasAdjacentLog(this.climbDir)) {
+				this.mob.setPerchedOnTrunk(false);
+				this.mob.setClimbFace(this.climbDir);
+				this.mob.setClimbDescending(true);
+				this.phase = Phase.CLIMB_DOWN;
+				this.phaseTicks = 0;
+				return;
+			}
+
+			float yaw = (float) (Mth.atan2(dirZ, dirX) * Mth.RAD_TO_DEG) - 90.0F;
+			this.mob.setYRot(yaw);
+			this.mob.yBodyRot = yaw;
+			this.mob.yHeadRot = yaw;
+			// Small upward bias keeps feet firmly pressed against the underside of the ceiling block
+			this.mob.setDeltaMovement(dirX * 0.095D, 0.04D, dirZ * 0.095D);
+		}
+
 		private void enterPerch() {
 			this.phase = Phase.PERCH;
 			this.phaseTicks = 0;
-			this.perchDuration = 45 + this.mob.getRandom().nextInt(55);
+			this.perchDuration = 35 + this.mob.getRandom().nextInt(45);
+			this.mob.setClimbDescending(false);
 			this.mob.setClimbFace(this.climbDir);
 			this.mob.setPerchedOnTrunk(true);
 			this.mob.setDeltaMovement(Vec3.ZERO);
@@ -501,6 +685,7 @@ public abstract class AbstractClimbingCritterEntity extends AbstractCritterEntit
 
 			if (this.phaseTicks >= this.perchDuration) {
 				this.mob.setPerchedOnTrunk(false);
+				this.mob.setClimbDescending(true);
 				this.phase = Phase.CLIMB_DOWN;
 				this.phaseTicks = 0;
 			}
@@ -510,11 +695,12 @@ public abstract class AbstractClimbingCritterEntity extends AbstractCritterEntit
 			this.mob.getNavigation().stop();
 			this.faceIntoTrunk(this.climbDir);
 			this.mob.setClimbFace(this.climbDir);
+			this.mob.setClimbDescending(true);
 			this.mob.resetFallDistance();
-			// Crawl smoothly back down the trunk toward the ground
-			double pushX = this.climbDir.getStepX() * 0.05D;
-			double pushZ = this.climbDir.getStepZ() * 0.05D;
-			this.mob.setDeltaMovement(pushX, -0.10D, pushZ);
+			// Crawl smoothly head-first back down the trunk toward the ground from ANY height!
+			double pushX = this.climbDir.getStepX() * 0.07D;
+			double pushZ = this.climbDir.getStepZ() * 0.07D;
+			this.mob.setDeltaMovement(pushX, -0.115D, pushZ);
 		}
 
 		private void faceIntoTrunk(final Direction dir) {
@@ -527,8 +713,9 @@ public abstract class AbstractClimbingCritterEntity extends AbstractCritterEntit
 		@Override
 		public void stop() {
 			this.mob.setPerchedOnTrunk(false);
+			this.mob.setClimbDescending(false);
 			this.mob.getNavigation().stop();
-			if (this.mob.onGround()) {
+			if (this.mob.onGround() || this.mob.isClimbingCeiling()) {
 				this.mob.setClimbFace(null);
 			}
 			this.trunkBase = null;
@@ -565,7 +752,7 @@ public abstract class AbstractClimbingCritterEntity extends AbstractCritterEntit
 						if (!level.getBlockState(candidateLog.above()).is(BlockTags.LOGS)) {
 							continue;
 						}
-						// Find an open walkable side around the trunk base with clear air above to climb
+						// Find an open walkable side around the trunk base with clear air above to climb up to 24 blocks!
 						for (Direction side : HORIZONTAL_DIRS) {
 							BlockPos stand = candidateLog.relative(side);
 							BlockPos floor = stand.below();
@@ -577,7 +764,7 @@ public abstract class AbstractClimbingCritterEntity extends AbstractCritterEntit
 								continue;
 							}
 							int climbableHeight = 0;
-							for (int h = 0; h < 5; h++) {
+							for (int h = 0; h < 24; h++) {
 								BlockPos logAtH = candidateLog.above(h);
 								BlockPos airAtH = stand.above(h);
 								if (level.getBlockState(logAtH).is(BlockTags.LOGS)
@@ -591,15 +778,17 @@ public abstract class AbstractClimbingCritterEntity extends AbstractCritterEntit
 								continue;
 							}
 
-							// Prefer nearby trees with slight jitter so multiple lizards pick varied sides/trunks
+							// Prefer nearby trees with slight jitter so multiple geckos pick varied sides/trunks
 							double score = origin.distSqr(stand) + this.mob.getRandom().nextDouble() * 4.0D;
 							if (score < bestScore) {
 								bestScore = score;
 								bestTrunk = candidateLog;
 								bestStand = stand;
 								bestDir = side.getOpposite(); // direction FROM stand INTO trunk
-								int maxClimb = Math.min(climbableHeight - 1, 4);
-								int chosenH = 1 + this.mob.getRandom().nextInt(Math.max(1, maxClimb));
+								int maxClimb = Math.min(climbableHeight - 1, 20);
+								// Pick full tall climb height up to canopy ceiling (not capped at 4-6 blocks!)
+								int minClimb = Math.min(2, maxClimb);
+								int chosenH = minClimb + this.mob.getRandom().nextInt(Math.max(1, maxClimb - minClimb + 1));
 								bestTargetY = stand.getY() + chosenH + 0.35D;
 							}
 						}
