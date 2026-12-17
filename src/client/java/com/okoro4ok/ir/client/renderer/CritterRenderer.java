@@ -98,25 +98,32 @@ public class CritterRenderer<T extends AbstractCritterEntity, M extends EntityMo
 	) {
 		float climb = state.climbAmount;
 		float ceiling = state.ceilingAmount;
-		if (ceiling > 0.001F && ceiling >= climb && state.deathTime <= 0.0F) {
-			super.setupRotations(state, poseStack, bodyRot, entityScale);
-			float safeScale = Math.max(0.1F, entityScale);
-			float ceilingLift = (state.boundingBoxHeight * 0.92F) / safeScale;
-			poseStack.translate(0.0F, ceilingLift * ceiling, 0.0F);
-			// Flip smoothly upside-down (180 degrees) so feet cling cleanly to the ceiling above!
-			poseStack.rotateDegrees(Axis.ZP, 180.0F * ceiling);
-		} else if (climb > 0.001F && state.deathTime <= 0.0F) {
-			float effectiveBodyRot = Mth.rotLerp(climb, bodyRot, state.climbWallYaw);
+		float totalSurface = climb + ceiling;
+		if (totalSurface > 0.001F && state.deathTime <= 0.0F) {
+			float wallYawWeight = Mth.clamp(climb * (1.0F - ceiling * 0.85F), 0.0F, 1.0F);
+			float effectiveBodyRot = Mth.rotLerp(wallYawWeight, bodyRot, state.climbWallYaw);
 			super.setupRotations(state, poseStack, effectiveBodyRot, entityScale);
+
 			float safeScale = Math.max(0.1F, entityScale);
 			float wallOffset = (state.boundingBoxWidth * 0.50F) / safeScale;
 			float centerLift = (state.boundingBoxHeight * 0.60F) / safeScale;
-			poseStack.translate(0.0F, centerLift * climb, -wallOffset * climb);
-			poseStack.rotateDegrees(Axis.XP, 90.0F * climb);
-			// Turn head-first downward (180 degrees in wall plane) when descending, plus diagonal bark roll
-			float wallSpin = state.descendAmount * 180.0F + state.climbRollDeg;
-			if (Math.abs(wallSpin) > 0.1F) {
-				poseStack.rotateDegrees(Axis.YP, wallSpin * climb);
+			float ceilingLift = (state.boundingBoxHeight * 0.94F) / safeScale;
+
+			float norm = Math.max(1.0F, totalSurface);
+			float liftY = (centerLift * climb + ceilingLift * ceiling) / norm;
+			float pushZ = -wallOffset * climb * (1.0F - ceiling);
+			poseStack.translate(0.0F, liftY, pushZ);
+
+			if (climb > 0.001F) {
+				poseStack.rotateDegrees(Axis.XP, (90.0F * climb) / norm);
+				float wallSpin = state.descendAmount * 180.0F + state.climbRollDeg;
+				if (Math.abs(wallSpin) > 0.1F) {
+					poseStack.rotateDegrees(Axis.YP, (wallSpin * climb) / norm);
+				}
+			}
+			if (ceiling > 0.001F) {
+				// Smoothly roll/flip upside-down (180 degrees) with zero branch discontinuity between trunk and ceiling!
+				poseStack.rotateDegrees(Axis.ZP, (180.0F * ceiling) / norm);
 			}
 		} else {
 			super.setupRotations(state, poseStack, bodyRot, entityScale);

@@ -74,8 +74,8 @@ public class IndustrialReNewClient implements ClientModInitializer {
 				context,
 				ToucanModel.LAYER_LOCATION,
 				ToucanModel::new,
-				0.42F,
-				0.64F,
+				0.40F,
+				0.52F,
 				IndustrialReNew.id("textures/entity/toucan/toucan.png")
 			)
 		);

@@ -54,69 +54,75 @@ public class ToucanModel extends EntityModel<CritterRenderState> {
 
 		PartDefinition root = partdefinition.addOrReplaceChild("root", CubeListBuilder.create(), PartPose.offset(0.00F, 24.00F, 0.00F));
 
-		// Neutral charcoal-black feathered body with crisp V-shaped white chest bib
+		// Neutral charcoal-black feathered body with crisp 6-column V-shaped white chest bib
 		CubeListBuilder bodyCubes = CubeListBuilder.create();
-		bodyCubes.texOffs(0, 0).addBox(-2.50F, -3.15F, -2.90F, 5.00F, 6.00F, 6.00F, CubeDeformation.NONE);
-		PartDefinition body = root.addOrReplaceChild("body", bodyCubes, PartPose.offsetAndRotation(0.00F, -5.85F, 0.45F, 0.1745F, 0.00F, 0.00F));
+		bodyCubes.texOffs(0, 0).addBox(-3.00F, -3.10F, -3.00F, 6.00F, 6.00F, 6.00F, CubeDeformation.NONE);
+		PartDefinition body = root.addOrReplaceChild("body", bodyCubes, PartPose.offsetAndRotation(0.00F, -7.85F, 0.55F, 0.3316F, 0.00F, 0.00F));
 
 		// Compact feathered tail
 		CubeListBuilder tailCubes = CubeListBuilder.create();
-		tailCubes.texOffs(24, 0).addBox(-1.50F, -0.50F, 0.00F, 3.00F, 1.00F, 4.00F, CubeDeformation.NONE);
-		body.addOrReplaceChild("tail", tailCubes, PartPose.offsetAndRotation(0.00F, 1.90F, 3.10F, -0.2094F, 0.00F, 0.00F));
+		tailCubes.texOffs(38, 16).addBox(-2.00F, -0.50F, 0.00F, 4.00F, 1.00F, 5.00F, CubeDeformation.NONE);
+		body.addOrReplaceChild("tail", tailCubes, PartPose.offsetAndRotation(0.00F, 2.15F, 2.80F, -0.3142F, 0.00F, 0.00F));
 
-		CubeDeformation wingShoulderDeform = new CubeDeformation(-0.15F, 0.00F, 0.00F);
+		CubeDeformation wingSlabDeform = new CubeDeformation(-0.05F, 0.00F, 0.00F);
 
-		// Left wing: layered covert shoulder + 0-thick flight blade with individually drawn feathers
+		// Span-along-+Y wings: 1px-thick 3D feathered slab + 3 separated 0-thick primary feather fingers
 		CubeListBuilder wingLeftCubes = CubeListBuilder.create();
-		wingLeftCubes.texOffs(40, 0).addBox(-0.85F, -0.25F, -0.60F, 1.00F, 3.00F, 4.00F, wingShoulderDeform);
-		wingLeftCubes.texOffs(21, 12).addBox(-0.45F, -0.35F, -0.60F, 0.00F, 8.00F, 10.00F, CubeDeformation.NONE);
-		body.addOrReplaceChild("wing_left", wingLeftCubes, PartPose.offsetAndRotation(-2.52F, -2.75F, -0.80F, -0.2094F, 0.00F, 0.00F));
+		wingLeftCubes.texOffs(0, 49).addBox(-0.95F, -0.50F, -0.80F, 1.00F, 7.00F, 6.00F, wingSlabDeform);
+		wingLeftCubes.texOffs(30, 49).addBox(-0.45F, 6.50F, -0.80F, 0.00F, 4.00F, 6.00F, CubeDeformation.NONE);
+		body.addOrReplaceChild("wing_left", wingLeftCubes, PartPose.offsetAndRotation(-3.02F, -2.25F, -2.10F, 0.5760F, 0.00F, 0.1222F));
 
-		// Right wing: layered covert shoulder + 0-thick flight blade with individually drawn feathers
 		CubeListBuilder wingRightCubes = CubeListBuilder.create();
-		wingRightCubes.texOffs(40, 0).addBox(-0.15F, -0.25F, -0.60F, 1.00F, 3.00F, 4.00F, wingShoulderDeform);
-		wingRightCubes.texOffs(42, 12).addBox(0.45F, -0.35F, -0.60F, 0.00F, 8.00F, 10.00F, CubeDeformation.NONE);
-		body.addOrReplaceChild("wing_right", wingRightCubes, PartPose.offsetAndRotation(2.52F, -2.75F, -0.80F, -0.2094F, 0.00F, 0.00F));
+		wingRightCubes.texOffs(15, 49).addBox(-0.05F, -0.50F, -0.80F, 1.00F, 7.00F, 6.00F, wingSlabDeform);
+		wingRightCubes.texOffs(43, 49).addBox(0.45F, 6.50F, -0.80F, 0.00F, 4.00F, 6.00F, CubeDeformation.NONE);
+		body.addOrReplaceChild("wing_right", wingRightCubes, PartPose.offsetAndRotation(3.02F, -2.25F, -2.10F, 0.5760F, 0.00F, -0.1222F));
 
-		// Head with angular 3D orbital eye rims (transparent center -> zero Z-fighting) and flat 3-feather crest
-		CubeDeformation eyeRimDeform = new CubeDeformation(-0.36F, 0.00F, 0.00F);
+		// Flush video-accurate head (5x7x8, flush with 5-wide beak) + flat 3-feather crest
 		CubeListBuilder headCubes = CubeListBuilder.create();
-		headCubes.texOffs(0, 14).addBox(-2.50F, -5.65F, -2.80F, 5.00F, 6.00F, 5.00F, CubeDeformation.NONE);
-		headCubes.texOffs(53, 32).addBox(-3.16F, -4.65F, -2.80F, 1.00F, 4.00F, 4.00F, eyeRimDeform);
-		headCubes.texOffs(53, 41).addBox(2.16F, -4.65F, -2.80F, 1.00F, 4.00F, 4.00F, eyeRimDeform);
-		headCubes.texOffs(50, 0).addBox(0.00F, -7.65F, -2.90F, 0.00F, 2.00F, 6.00F, CubeDeformation.NONE);
-		PartDefinition head = body.addOrReplaceChild("head", headCubes, PartPose.offsetAndRotation(0.00F, -3.15F, -0.95F, -0.1745F, 0.00F, 0.00F));
+		headCubes.texOffs(26, 0).addBox(-2.50F, -7.00F, -4.00F, 5.00F, 7.00F, 8.00F, CubeDeformation.NONE);
+		headCubes.texOffs(36, 37).addBox(0.00F, -8.45F, -4.00F, 0.00F, 2.00F, 8.00F, CubeDeformation.NONE);
+		PartDefinition head = body.addOrReplaceChild("head", headCubes, PartPose.offsetAndRotation(0.00F, -3.00F, -1.15F, -0.3316F, 0.00F, 0.00F));
 
-		// Massive blocky toucan upper beak with pink-crimson palate cavity underneath
+		// Bold blocky toucan upper beak (5x6x13) with stepped black tip and crimson-rose palate cavity underneath
 		CubeListBuilder beakUpperCubes = CubeListBuilder.create();
-		beakUpperCubes.texOffs(0, 32).addBox(-2.00F, -3.15F, -9.00F, 4.00F, 5.00F, 9.00F, CubeDeformation.NONE);
-		head.addOrReplaceChild("beak_upper", beakUpperCubes, PartPose.offset(0.00F, -2.50F, -2.82F));
+		beakUpperCubes.texOffs(0, 16).addBox(-2.50F, -3.00F, -13.00F, 5.00F, 6.00F, 13.00F, CubeDeformation.NONE);
+		head.addOrReplaceChild("beak_upper", beakUpperCubes, PartPose.offset(0.00F, -4.00F, -4.00F));
 
-		// Luminous lower mandible with pink-crimson cavity + 3D coral-pink bird tongue visible when chirping
+		// Luminous lower mandible (5x1x12, recessed 1px under upper beak tip) + crimson cavity + 3D coral-pink tongue
 		CubeListBuilder beakLowerCubes = CubeListBuilder.create();
-		beakLowerCubes.texOffs(28, 32).addBox(-2.00F, 0.00F, -8.00F, 4.00F, 1.00F, 8.00F, CubeDeformation.NONE);
-		PartDefinition beakLower = head.addOrReplaceChild("beak_lower", beakLowerCubes, PartPose.offset(0.00F, -0.65F, -2.82F));
+		beakLowerCubes.texOffs(0, 35).addBox(-2.50F, 0.00F, -12.00F, 5.00F, 1.00F, 12.00F, new CubeDeformation(-0.02F, 0.00F, 0.00F));
+		PartDefinition beakLower = head.addOrReplaceChild("beak_lower", beakLowerCubes, PartPose.offset(0.00F, -1.00F, -4.00F));
 		beakLower.addOrReplaceChild(
 			"tongue",
-			CubeListBuilder.create().texOffs(0, 48).addBox(-1.00F, -0.45F, -5.00F, 2.00F, 1.00F, 5.00F, new CubeDeformation(-0.30F, -0.20F, 0.00F)),
-			PartPose.offset(0.00F, -0.10F, -1.35F)
+			CubeListBuilder.create().texOffs(38, 28).addBox(-1.00F, -0.45F, -7.00F, 2.00F, 1.00F, 7.00F, new CubeDeformation(-0.18F, -0.22F, 0.00F)),
+			PartPose.offset(0.00F, -0.15F, -2.20F)
 		);
 
-		// Sturdy prominent cobalt-blue toucan feet (strong ankle + 2 chunky clawed toes + rear claw)
-		CubeDeformation ankleDeform = new CubeDeformation(-0.18F, 0.05F, -0.18F);
-		CubeDeformation toesDeform = new CubeDeformation(0.05F, 0.00F, 0.00F);
+		// Prominent curved 2-toed cobalt-blue bird talons with seamless articulated ankle joints
+		CubeDeformation tarsusDeform = new CubeDeformation(-0.12F, 0.16F, -0.06F);
+		CubeDeformation clawDeform = new CubeDeformation(-0.10F, 0.14F, 0.00F);
 
-		CubeListBuilder legLeftCubes = CubeListBuilder.create();
-		legLeftCubes.texOffs(16, 48).addBox(-1.00F, 0.00F, -1.00F, 2.00F, 2.00F, 2.00F, ankleDeform);
-		legLeftCubes.texOffs(26, 48).addBox(-1.05F, 2.05F, -2.45F, 2.00F, 1.00F, 3.00F, toesDeform);
-		legLeftCubes.texOffs(38, 48).addBox(-0.50F, 2.05F, 0.45F, 1.00F, 1.00F, 1.00F, CubeDeformation.NONE);
-		root.addOrReplaceChild("leg_left", legLeftCubes, PartPose.offset(-1.35F, -3.10F, 0.05F));
+		PartDefinition legLeft = root.addOrReplaceChild(
+			"leg_left",
+			CubeListBuilder.create().texOffs(38, 23).addBox(-1.50F, 0.00F, -1.00F, 3.00F, 2.00F, 2.00F, tarsusDeform),
+			PartPose.offsetAndRotation(-1.50F, -4.35F, -0.20F, 0.2443F, 0.00F, 0.00F)
+		);
+		legLeft.addOrReplaceChild(
+			"claw_left",
+			CubeListBuilder.create().texOffs(49, 23).addBox(-1.50F, 0.00F, -1.15F, 3.00F, 2.00F, 2.00F, clawDeform),
+			PartPose.offsetAndRotation(0.00F, 1.95F, 0.08F, -0.2443F, 0.00F, 0.00F)
+		);
 
-		CubeListBuilder legRightCubes = CubeListBuilder.create();
-		legRightCubes.texOffs(16, 48).addBox(-1.00F, 0.00F, -1.00F, 2.00F, 2.00F, 2.00F, ankleDeform);
-		legRightCubes.texOffs(26, 48).addBox(-0.95F, 2.05F, -2.45F, 2.00F, 1.00F, 3.00F, toesDeform);
-		legRightCubes.texOffs(38, 48).addBox(-0.50F, 2.05F, 0.45F, 1.00F, 1.00F, 1.00F, CubeDeformation.NONE);
-		root.addOrReplaceChild("leg_right", legRightCubes, PartPose.offset(1.35F, -3.10F, 0.05F));
+		PartDefinition legRight = root.addOrReplaceChild(
+			"leg_right",
+			CubeListBuilder.create().texOffs(38, 23).addBox(-1.50F, 0.00F, -1.00F, 3.00F, 2.00F, 2.00F, tarsusDeform),
+			PartPose.offsetAndRotation(1.50F, -4.35F, -0.20F, 0.2443F, 0.00F, 0.00F)
+		);
+		legRight.addOrReplaceChild(
+			"claw_right",
+			CubeListBuilder.create().texOffs(49, 23).addBox(-1.50F, 0.00F, -1.15F, 3.00F, 2.00F, 2.00F, clawDeform),
+			PartPose.offsetAndRotation(0.00F, 1.95F, 0.08F, -0.2443F, 0.00F, 0.00F)
+		);
 
 		return LayerDefinition.create(meshdefinition, 64, 64);
 	}
