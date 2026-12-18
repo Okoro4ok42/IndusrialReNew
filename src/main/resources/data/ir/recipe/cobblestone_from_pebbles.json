@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "ingredients": [
+    "ir:pebble",
+    "ir:pebble",
+    "ir:pebble",
+    "ir:pebble",
+    "ir:pebble",
+    "ir:pebble",
+    "ir:pebble",
+    "ir:pebble",
+    "ir:pebble"
+  ],
+  "result": {
+    "id": "minecraft:cobblestone",
+    "count": 1
+  }
+}

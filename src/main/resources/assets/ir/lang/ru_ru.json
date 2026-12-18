@@ -192,6 +192,22 @@
   "item.ir.toast": "Тост во рту",
   "entity.ir.gecko": "Леопардовый геккон",
   "entity.ir.toucan": "Тукан",
+  "entity.ir.otter": "Выдра",
+  "entity.ir.jumping_spider": "Паук-скакун",
+  "entity.ir.roly_poly": "Мокрица",
   "item.ir.gecko_spawn_egg": "Яйцо призыва леопардового геккона",
-  "item.ir.toucan_spawn_egg": "Яйцо призыва тукана"
+  "item.ir.toucan_spawn_egg": "Яйцо призыва тукана",
+  "item.ir.otter_spawn_egg": "Яйцо призыва выдры",
+  "item.ir.jumping_spider_spawn_egg": "Яйцо призыва паука-скакуна",
+  "item.ir.roly_poly_spawn_egg": "Яйцо призыва мокрицы",
+  "block.ir.pebble": "Камушек",
+  "block.ir.cobblestone_bricks": "Булыжниковые кирпичи",
+  "block.ir.cobblestone_brick_stairs": "Ступеньки из булыжниковых кирпичей",
+  "block.ir.mossy_cobblestone_bricks": "Замшелые булыжниковые кирпичи",
+  "block.ir.mossy_cobblestone_brick_stairs": "Ступеньки из замшелых булыжниковых кирпичей",
+  "subtitles.ir.entity.otter.ambient": "Выдра пищит",
+  "subtitles.ir.entity.otter.death": "Выдра умирает",
+  "subtitles.ir.entity.otter.eat": "Выдра ест",
+  "subtitles.ir.entity.otter.hurt": "Выдра получает урон",
+  "subtitles.ir.entity.otter.swim": "Выдра плавает"
 }

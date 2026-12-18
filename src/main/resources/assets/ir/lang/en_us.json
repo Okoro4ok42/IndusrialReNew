@@ -192,6 +192,22 @@
   "item.ir.toast": "Toast",
   "entity.ir.gecko": "Leopard Gecko",
   "entity.ir.toucan": "Toucan",
+  "entity.ir.otter": "Otter",
+  "entity.ir.jumping_spider": "Jumping Spider",
+  "entity.ir.roly_poly": "Roly-Poly",
   "item.ir.gecko_spawn_egg": "Leopard Gecko Spawn Egg",
-  "item.ir.toucan_spawn_egg": "Toucan Spawn Egg"
+  "item.ir.toucan_spawn_egg": "Toucan Spawn Egg",
+  "item.ir.otter_spawn_egg": "Otter Spawn Egg",
+  "item.ir.jumping_spider_spawn_egg": "Jumping Spider Spawn Egg",
+  "item.ir.roly_poly_spawn_egg": "Roly-Poly Spawn Egg",
+  "block.ir.pebble": "Pebble",
+  "block.ir.cobblestone_bricks": "Cobblestone Bricks",
+  "block.ir.cobblestone_brick_stairs": "Cobblestone Brick Stairs",
+  "block.ir.mossy_cobblestone_bricks": "Mossy Cobblestone Bricks",
+  "block.ir.mossy_cobblestone_brick_stairs": "Mossy Cobblestone Brick Stairs",
+  "subtitles.ir.entity.otter.ambient": "Otter squeaks",
+  "subtitles.ir.entity.otter.death": "Otter dies",
+  "subtitles.ir.entity.otter.eat": "Otter eats",
+  "subtitles.ir.entity.otter.hurt": "Otter hurts",
+  "subtitles.ir.entity.otter.swim": "Otter swims"
 }

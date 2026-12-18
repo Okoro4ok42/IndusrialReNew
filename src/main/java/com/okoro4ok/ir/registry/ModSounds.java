@@ -14,6 +14,11 @@ public final class ModSounds {
 	public static final SoundEvent CRUCIBLE_BOILING = register("block.crucible.boiling");
 	public static final SoundEvent SEWING_TABLE_WORKING = register("block.sewing_table.working");
 	public static final SoundEvent SEWING_TABLE_STOP_WORKING = register("block.sewing_table.stop_working");
+	public static final SoundEvent OTTER_AMBIENT = register("entity.otter.ambient");
+	public static final SoundEvent OTTER_DEATH = register("entity.otter.death");
+	public static final SoundEvent OTTER_EAT = register("entity.otter.eat");
+	public static final SoundEvent OTTER_HURT = register("entity.otter.hurt");
+	public static final SoundEvent OTTER_SWIM = register("entity.otter.swim");
 
 	private ModSounds() {
 	}

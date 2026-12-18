@@ -96,6 +96,11 @@ public final class ModWorldgen {
 		IndustrialReNew.id("rubber_trees_taiga_rare")
 	);
 
+	public static final ResourceKey<PlacedFeature> PEBBLES_PLACED = ResourceKey.create(
+		Registries.PLACED_FEATURE,
+		IndustrialReNew.id("pebbles")
+	);
+
 	private ModWorldgen() {
 	}
 
@@ -131,6 +136,12 @@ public final class ModWorldgen {
 			RUBBER_TREES_TAIGA_RARE
 		);
 
+		BiomeModifications.addFeature(
+			BiomeSelectors.foundInOverworld(),
+			GenerationStep.Decoration.VEGETAL_DECORATION,
+			PEBBLES_PLACED
+		);
+
 		BiomeModifications.addSpawn(
 			BiomeSelectors.includeByKey(Biomes.DESERT, Biomes.SAVANNA, Biomes.SAVANNA_PLATEAU, Biomes.BADLANDS, Biomes.SPARSE_JUNGLE),
 			MobCategory.CREATURE,
@@ -146,6 +157,49 @@ public final class ModWorldgen {
 			10,
 			1,
 			3
+		);
+		BiomeModifications.addSpawn(
+			BiomeSelectors.includeByKey(Biomes.RIVER, Biomes.FROZEN_RIVER, Biomes.BEACH, Biomes.STONY_SHORE, Biomes.SWAMP, Biomes.MANGROVE_SWAMP),
+			MobCategory.CREATURE,
+			ModEntities.OTTER,
+			8,
+			1,
+			3
+		);
+		BiomeModifications.addSpawn(
+			BiomeSelectors.includeByKey(
+				Biomes.FOREST,
+				Biomes.FLOWER_FOREST,
+				Biomes.BIRCH_FOREST,
+				Biomes.OLD_GROWTH_BIRCH_FOREST,
+				Biomes.DARK_FOREST,
+				Biomes.JUNGLE,
+				Biomes.SPARSE_JUNGLE,
+				Biomes.PLAINS,
+				Biomes.MEADOW
+			),
+			MobCategory.CREATURE,
+			ModEntities.JUMPING_SPIDER,
+			9,
+			1,
+			2
+		);
+		BiomeModifications.addSpawn(
+			BiomeSelectors.includeByKey(
+				Biomes.FOREST,
+				Biomes.DARK_FOREST,
+				Biomes.TAIGA,
+				Biomes.OLD_GROWTH_SPRUCE_TAIGA,
+				Biomes.OLD_GROWTH_PINE_TAIGA,
+				Biomes.SWAMP,
+				Biomes.MANGROVE_SWAMP,
+				Biomes.JUNGLE
+			),
+			MobCategory.CREATURE,
+			ModEntities.ROLY_POLY,
+			9,
+			2,
+			4
 		);
 	}
 }

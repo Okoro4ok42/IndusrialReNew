@@ -143,17 +143,40 @@ public abstract class AbstractClimbingCritterEntity extends AbstractCritterEntit
 	}
 
 	/**
+	 * When true (Leopard Gecko), binds to a persistent home tree with a bee-like daily outing schedule
+	 * and rain shelter. When false (Jumping Spider, Roly-Poly), freely climbs any nearby walls, bark,
+	 * leaves, and upside-down ceilings, perches, then smoothly climbs back down to explore.
+	 */
+	protected boolean usesHomeTreeSchedule() {
+		return true;
+	}
+
+	/**
+	 * Subclasses override this to pause climbing when hunting, curled up, etc.
+	 */
+	protected boolean canStartClimbing() {
+		return !this.isActivelyHunting();
+	}
+
+	/**
 	 * True during the gecko's scheduled clear-weather ground foray around its home tree.
-	 * Always false during rain or thunderstorms (bee-like weather shelter!).
+	 * Always false during rain or thunderstorms (bee-like weather shelter!), and always false
+	 * for free-climbing critters that don't use the home-tree schedule.
 	 */
 	public boolean isOnGroundOuting() {
+		if (!this.usesHomeTreeSchedule()) {
+			return false;
+		}
 		return !this.isBadWeather() && this.groundOutingTicksRemaining > 0;
 	}
 
 	/**
-	 * True whenever the gecko prefers to be up on its home tree (bark, leaves, or upside-down under branches/canopy).
+	 * True whenever the critter prefers to stay up on its home tree (bark, leaves, or upside-down).
 	 */
 	public boolean shouldStayOnTree() {
+		if (!this.usesHomeTreeSchedule()) {
+			return false;
+		}
 		return this.isBadWeather() || this.groundOutingTicksRemaining <= 0;
 	}
 
@@ -275,6 +298,9 @@ public abstract class AbstractClimbingCritterEntity extends AbstractCritterEntit
 	 *   hurries straight back up into its home tree until the storm passes.
 	 */
 	private void tickDailyTreeSchedule() {
+		if (!this.usesHomeTreeSchedule()) {
+			return;
+		}
 		if (this.homeScanCooldown > 0) {
 			this.homeScanCooldown--;
 		}
@@ -412,7 +438,7 @@ public abstract class AbstractClimbingCritterEntity extends AbstractCritterEntit
 
 	private void updateServerTreeClimbing() {
 		Direction current = this.getClimbFace();
-		if (this.isInWater() || this.isPassenger() || this.isActivelyHunting() || this.hurtTime > 0) {
+		if (this.isInWater() || this.isPassenger() || !this.canStartClimbing() || this.hurtTime > 0) {
 			this.passiveClimbTicks = 0;
 			this.setPerchedOnTrunk(false);
 			this.setNoGravity(false);
@@ -677,8 +703,8 @@ public abstract class AbstractClimbingCritterEntity extends AbstractCritterEntit
 	protected @Nullable BlockPos findAdjacentClimbablePos(final Direction dir) {
 		AABB box = this.getBoundingBox();
 		double probe = 0.15D;
-		// Require the central torso core (+/-0.125) to touch the vertical face — never cling/perch off a tiny corner!
-		double shrink = 0.20D;
+		// Require the central torso core to touch the vertical face — never cling/perch off a tiny corner!
+		double shrink = Math.min(0.20D, this.getBbWidth() * 0.28D);
 		double minY = box.minY + 0.04D;
 		double maxY = Math.max(minY + 0.05D, box.maxY - 0.04D);
 
@@ -844,20 +870,21 @@ public abstract class AbstractClimbingCritterEntity extends AbstractCritterEntit
 
 		@Override
 		public boolean canUse() {
-			if (this.mob.isActivelyHunting() || this.mob.isInWater() || this.mob.hurtTime > 0 || !this.mob.onGround()) {
+			if (!this.mob.canStartClimbing() || this.mob.isInWater() || this.mob.hurtTime > 0 || !this.mob.onGround()) {
 				return false;
 			}
 			// During a scheduled clear-weather ground outing, stay down on the ground scurrying around the home tree!
 			if (this.mob.isOnGroundOuting()) {
 				return false;
 			}
-			boolean urgentShelter = this.mob.isBadWeather();
+			boolean urgentShelter = this.mob.usesHomeTreeSchedule() && this.mob.isBadWeather();
 			if (!urgentShelter) {
 				if (this.cooldown > 0) {
 					this.cooldown--;
 					return false;
 				}
-				if (this.mob.getRandom().nextInt(3) != 0) {
+				int chance = this.mob.usesHomeTreeSchedule() ? 3 : 10;
+				if (this.mob.getRandom().nextInt(chance) != 0) {
 					return false;
 				}
 			}
@@ -869,7 +896,7 @@ public abstract class AbstractClimbingCritterEntity extends AbstractCritterEntit
 			if (this.trunkBase == null || this.standBase == null || this.climbDir == null) {
 				return false;
 			}
-			if (this.mob.isActivelyHunting() || this.mob.isInWater() || this.mob.hurtTime > 0) {
+			if (!this.mob.canStartClimbing() || this.mob.isInWater() || this.mob.hurtTime > 0) {
 				return false;
 			}
 			return switch (this.phase) {
@@ -1277,6 +1304,14 @@ public abstract class AbstractClimbingCritterEntity extends AbstractCritterEntit
 			}
 
 			if (this.phaseTicks >= this.perchDuration) {
+				// Free-climbing critters (spiders, roly-polys) explore ceilings or smoothly climb back down after perching
+				if (!this.mob.usesHomeTreeSchedule()) {
+					if (this.mob.hasCeilingAbove() && this.mob.getRandom().nextInt(2) == 0 && this.tryEnterCeilingCrawl()) {
+						return;
+					}
+					this.enterClimbDown();
+					return;
+				}
 				// Still tree time or raining/thundering -> NEVER leave the tree!
 				// Either crawl upside-down under overhead branches/leaves, or climb higher up the bark/canopy, or keep basking!
 				if (this.mob.hasCeilingAbove() && this.tryEnterCeilingCrawl()) {
@@ -1318,7 +1353,7 @@ public abstract class AbstractClimbingCritterEntity extends AbstractCritterEntit
 			this.mob.getNavigation().stop();
 			this.mob.setGoalClimbingActive(true);
 			// If rain/thunder suddenly begins mid-descent, immediately turn back up into the tree!
-			if (this.mob.isBadWeather()) {
+			if (this.mob.usesHomeTreeSchedule() && this.mob.isBadWeather()) {
 				this.targetClimbY = Math.max(this.targetClimbY, this.mob.getY() + 2.5D);
 				this.phase = Phase.CLIMB_UP;
 				this.phaseTicks = 0;
@@ -1371,11 +1406,21 @@ public abstract class AbstractClimbingCritterEntity extends AbstractCritterEntit
 			this.ceilingReturning = false;
 			this.ceilingBottomY = Double.NaN;
 			this.stuckTicks = 0;
-			this.cooldown = this.mob.isBadWeather() ? 5 : (16 + this.mob.getRandom().nextInt(24));
+			this.cooldown = (this.mob.usesHomeTreeSchedule() && this.mob.isBadWeather())
+				? 5
+				: (this.mob.usesHomeTreeSchedule() ? (16 + this.mob.getRandom().nextInt(24)) : (45 + this.mob.getRandom().nextInt(65)));
 		}
 
 		private boolean selectClimbTarget() {
 			BlockPos origin = this.mob.blockPosition();
+			if (!this.mob.usesHomeTreeSchedule()) {
+				BlockPos local = this.findLocalReachableAnchor(7);
+				if (local != null && this.tryBuildApproachForAnchor(local)) {
+					return true;
+				}
+				BlockPos nearby = this.mob.findNearestHomeAnchor(10);
+				return nearby != null && Math.abs(nearby.getY() - origin.getY()) <= 3 && this.tryBuildApproachForAnchor(nearby);
+			}
 			// 1. If already elevated (e.g. standing on canopy leaves/branches above the home base),
 			//    look for a reachable vertical trunk/branch/leaf wall RIGHT AT THIS Y LEVEL first so we never
 			//    stall on a canopy edge trying to pathfind down a 6-block cliff to ground!

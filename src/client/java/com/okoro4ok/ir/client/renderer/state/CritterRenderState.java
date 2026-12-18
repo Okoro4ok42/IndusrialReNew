@@ -4,12 +4,14 @@ import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.world.entity.AnimationState;
 
 /**
- * Render state carrying idle, flight, wall-climbing, and pounce animation state for ambient critters.
+ * Render state carrying idle, flight, wall-climbing, swimming, curling, variant, and pounce animation state for ambient critters.
  */
 public class CritterRenderState extends LivingEntityRenderState {
 	public final AnimationState idleAnimationState = new AnimationState();
 	public final AnimationState flyAnimationState = new AnimationState();
 	public int entityId;
+	public int variant;
+	public int animFrame;
 	public float flyAmount;
 	public float climbAmount;
 	public float ceilingAmount;
@@ -26,4 +28,11 @@ public class CritterRenderState extends LivingEntityRenderState {
 	public float chewPhase;
 	public float leftEyeBlink;
 	public float rightEyeBlink;
+	// Otter amphibious swim/float/eat fields
+	public float swimAmount;
+	public boolean floating;
+	public float eatAmount;
+	// Jumping spider leap & Roly-Poly curl fields
+	public float leapAmount;
+	public float curlAmount;
 }

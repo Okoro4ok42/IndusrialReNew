@@ -6,6 +6,9 @@ import com.okoro4ok.ir.client.renderer.state.CritterRenderState;
 import com.okoro4ok.ir.world.entity.AbstractClimbingCritterEntity;
 import com.okoro4ok.ir.world.entity.AbstractCritterEntity;
 import com.okoro4ok.ir.world.entity.GeckoEntity;
+import com.okoro4ok.ir.world.entity.JumpingSpiderEntity;
+import com.okoro4ok.ir.world.entity.OtterEntity;
+import com.okoro4ok.ir.world.entity.RolyPolyEntity;
 import com.okoro4ok.ir.world.entity.ToucanEntity;
 import java.util.function.Function;
 import net.minecraft.client.model.EntityModel;
@@ -17,12 +20,12 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 
 /**
- * Shared mob renderer for peaceful ambient critters (leopard gecko and toucan),
- * including surface-aligned vertical tree/foliage climbing rotation and hunting state extraction.
+ * Shared mob renderer for peaceful ambient critters (leopard gecko, toucan, otter, jumping spider, roly-poly),
+ * including surface-aligned vertical wall/bark/foliage & ceiling climbing rotation, variants, and custom animations.
  */
 public class CritterRenderer<T extends AbstractCritterEntity, M extends EntityModel<CritterRenderState>>
 	extends MobRenderer<T, CritterRenderState, M> {
-	private final Identifier texture;
+	private final Function<CritterRenderState, Identifier> textureProvider;
 	private final float renderScale;
 
 	public CritterRenderer(
@@ -33,9 +36,20 @@ public class CritterRenderer<T extends AbstractCritterEntity, M extends EntityMo
 		final float renderScale,
 		final Identifier texture
 	) {
+		this(context, layerLocation, modelFactory, shadowRadius, renderScale, state -> texture);
+	}
+
+	public CritterRenderer(
+		final EntityRendererProvider.Context context,
+		final ModelLayerLocation layerLocation,
+		final Function<ModelPart, M> modelFactory,
+		final float shadowRadius,
+		final float renderScale,
+		final Function<CritterRenderState, Identifier> textureProvider
+	) {
 		super(context, modelFactory.apply(context.bakeLayer(layerLocation)), shadowRadius);
 		this.renderScale = renderScale;
-		this.texture = texture;
+		this.textureProvider = textureProvider;
 	}
 
 	@Override
@@ -47,7 +61,12 @@ public class CritterRenderer<T extends AbstractCritterEntity, M extends EntityMo
 	public void extractRenderState(final T entity, final CritterRenderState state, final float partialTicks) {
 		super.extractRenderState(entity, state, partialTicks);
 		state.scale *= this.renderScale;
+		if (entity.isBaby()) {
+			state.scale *= 0.55F;
+		}
 		state.entityId = entity.getId();
+		state.variant = 0;
+		state.animFrame = 0;
 		state.idleAnimationState.copyFrom(entity.idleAnimationState);
 
 		if (entity instanceof ToucanEntity toucan) {
@@ -92,6 +111,31 @@ public class CritterRenderer<T extends AbstractCritterEntity, M extends EntityMo
 			state.chewPhase = 0.0F;
 			state.leftEyeBlink = 0.0F;
 			state.rightEyeBlink = 0.0F;
+		}
+
+		if (entity instanceof OtterEntity otter) {
+			state.swimAmount = otter.getSwimAmount(partialTicks);
+			state.floating = otter.isFloating();
+			state.eatAmount = otter.getEatAmount(partialTicks);
+		} else {
+			state.swimAmount = 0.0F;
+			state.floating = false;
+			state.eatAmount = 0.0F;
+		}
+
+		if (entity instanceof JumpingSpiderEntity spider) {
+			state.variant = spider.getVariant();
+			state.leapAmount = spider.getLeapAmount(partialTicks);
+		} else {
+			state.leapAmount = 0.0F;
+		}
+
+		if (entity instanceof RolyPolyEntity rolyPoly) {
+			state.variant = rolyPoly.getVariant();
+			state.curlAmount = rolyPoly.getCurlAmount(partialTicks);
+			state.animFrame = (rolyPoly.tickCount / 2) & 3;
+		} else {
+			state.curlAmount = 0.0F;
 		}
 	}
 
@@ -138,6 +182,6 @@ public class CritterRenderer<T extends AbstractCritterEntity, M extends EntityMo
 
 	@Override
 	public Identifier getTextureLocation(final CritterRenderState state) {
-		return this.texture;
+		return this.textureProvider.apply(state);
 	}
 }

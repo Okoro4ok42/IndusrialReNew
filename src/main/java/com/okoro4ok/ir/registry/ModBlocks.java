@@ -3,6 +3,7 @@ package com.okoro4ok.ir.registry;
 import com.okoro4ok.ir.IndustrialReNew;
 import com.okoro4ok.ir.world.level.block.BreakerBlock;
 import com.okoro4ok.ir.world.level.block.CrucibleBlock;
+import com.okoro4ok.ir.world.level.block.PebbleBlock;
 import com.okoro4ok.ir.world.level.block.PipeBlock;
 import com.okoro4ok.ir.world.level.block.PlacerBlock;
 import com.okoro4ok.ir.world.level.block.RubberLeafCarpetBlock;
@@ -396,6 +397,53 @@ public final class ModBlocks {
 			.sound(SoundType.WOOD)
 			.noOcclusion()
 			.ignitedByLava()
+	);
+
+	public static final Block PEBBLE = register(
+		"pebble",
+		PebbleBlock::new,
+		BlockBehaviour.Properties.of()
+			.mapColor(MapColor.STONE)
+			.instrument(NoteBlockInstrument.BASEDRUM)
+			.strength(0.2F, 5.0F)
+			.sound(SoundType.STONE)
+			.noCollision()
+			.noOcclusion()
+			.pushReaction(PushReaction.POPPED)
+	);
+
+	public static final Block COBBLESTONE_BRICKS = register(
+		"cobblestone_bricks",
+		Block::new,
+		BlockBehaviour.Properties.of()
+			.mapColor(MapColor.STONE)
+			.instrument(NoteBlockInstrument.BASEDRUM)
+			.requiresCorrectToolForDrops()
+			.strength(2.0F, 6.0F)
+			.sound(SoundType.STONE)
+	);
+
+	public static final Block COBBLESTONE_BRICK_STAIRS = register(
+		"cobblestone_brick_stairs",
+		properties -> new StairBlock(COBBLESTONE_BRICKS.defaultBlockState(), properties),
+		BlockBehaviour.Properties.ofFullCopy(COBBLESTONE_BRICKS)
+	);
+
+	public static final Block MOSSY_COBBLESTONE_BRICKS = register(
+		"mossy_cobblestone_bricks",
+		Block::new,
+		BlockBehaviour.Properties.of()
+			.mapColor(MapColor.STONE)
+			.instrument(NoteBlockInstrument.BASEDRUM)
+			.requiresCorrectToolForDrops()
+			.strength(2.0F, 6.0F)
+			.sound(SoundType.STONE)
+	);
+
+	public static final Block MOSSY_COBBLESTONE_BRICK_STAIRS = register(
+		"mossy_cobblestone_brick_stairs",
+		properties -> new StairBlock(MOSSY_COBBLESTONE_BRICKS.defaultBlockState(), properties),
+		BlockBehaviour.Properties.ofFullCopy(MOSSY_COBBLESTONE_BRICKS)
 	);
 
 	private ModBlocks() {

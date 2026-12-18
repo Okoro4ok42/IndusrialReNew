@@ -1,0 +1,201 @@
+package com.okoro4ok.ir.world.entity;
+
+import com.okoro4ok.ir.registry.ModEntities;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.util.Mth;
+import net.minecraft.world.DifficultyInstance;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.AgeableMob;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.SpawnGroupData;
+import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.ai.goal.Goal;
+import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
+import net.minecraft.world.entity.animal.Animal;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.ServerLevelAccessor;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * Cute peaceful Jumping Spider ported from Critters and Companions with all 8 color variants,
+ * springy hops, and full gecko-style vertical wall/tree/foliage & upside-down ceiling climbing.
+ */
+public class JumpingSpiderEntity extends AbstractClimbingCritterEntity {
+	public static final int VARIANT_COUNT = 8;
+
+	private static final EntityDataAccessor<Integer> DATA_VARIANT = SynchedEntityData.defineId(
+		JumpingSpiderEntity.class,
+		EntityDataSerializers.INT
+	);
+
+	private int hopCooldown = 60;
+	private float prevLeapAmount;
+	private float leapAmount;
+
+	public JumpingSpiderEntity(final EntityType<? extends Animal> entityType, final Level level) {
+		super(entityType, level);
+		if (!level.isClientSide()) {
+			this.setVariant(this.random.nextInt(VARIANT_COUNT));
+		}
+	}
+
+	@Override
+	protected void defineSynchedData(final SynchedEntityData.Builder builder) {
+		super.defineSynchedData(builder);
+		builder.define(DATA_VARIANT, 0);
+	}
+
+	@Override
+	protected void addAdditionalSaveData(final ValueOutput output) {
+		super.addAdditionalSaveData(output);
+		output.putInt("Variant", this.getVariant());
+	}
+
+	@Override
+	protected void readAdditionalSaveData(final ValueInput input) {
+		super.readAdditionalSaveData(input);
+		this.setVariant(Mth.clamp(input.getIntOr("Variant", 0), 0, VARIANT_COUNT - 1));
+	}
+
+	@Override
+	public @Nullable SpawnGroupData finalizeSpawn(
+		final ServerLevelAccessor level,
+		final DifficultyInstance difficulty,
+		final EntitySpawnReason spawnReason,
+		final @Nullable SpawnGroupData groupData
+	) {
+		this.setVariant(level.getRandom().nextInt(VARIANT_COUNT));
+		return super.finalizeSpawn(level, difficulty, spawnReason, groupData);
+	}
+
+	public int getVariant() {
+		return Mth.clamp(this.entityData.get(DATA_VARIANT), 0, VARIANT_COUNT - 1);
+	}
+
+	public void setVariant(final int variant) {
+		this.entityData.set(DATA_VARIANT, Mth.clamp(variant, 0, VARIANT_COUNT - 1));
+	}
+
+	public static AttributeSupplier.Builder createAttributes() {
+		return Animal.createAnimalAttributes()
+			.add(Attributes.MAX_HEALTH, 8.0D)
+			.add(Attributes.MOVEMENT_SPEED, 0.27D);
+	}
+
+	@Override
+	protected boolean usesHomeTreeSchedule() {
+		// Freely climbs any walls, tree bark, leaves, rocks, and upside-down ceilings without being locked to a single tree!
+		return false;
+	}
+
+	@Override
+	protected int getSurfacePriority(final BlockState state, final BlockPos pos) {
+		if (state.getCollisionShape(this.level(), pos).isEmpty()) {
+			return 0;
+		}
+		if (state.is(BlockTags.LOGS) || state.is(BlockTags.LEAVES)) {
+			return 3;
+		}
+		return 2;
+	}
+
+	@Override
+	protected double getTrunkClimbSpeed() {
+		return 0.135D;
+	}
+
+	@Override
+	protected Goal createMoveGoal() {
+		return new WaterAvoidingRandomStrollGoal(this, 1.05D);
+	}
+
+	@Override
+	public void tick() {
+		super.tick();
+		if (!this.level().isClientSide()) {
+			// Cute occasional springy spider hop while scampering across the ground
+			if (this.onGround() && !this.isClimbing() && !this.isInWater()) {
+				if (this.hopCooldown > 0) {
+					this.hopCooldown--;
+				} else if (this.getNavigation().isInProgress() && this.random.nextInt(14) == 0) {
+					Vec3 look = this.getLookAngle();
+					double horizLen = Math.max(0.001D, Math.hypot(look.x, look.z));
+					this.setDeltaMovement(
+						(look.x / horizLen) * 0.28D,
+						0.34D,
+						(look.z / horizLen) * 0.28D
+					);
+					this.hopCooldown = 55 + this.random.nextInt(70);
+				}
+			}
+		} else {
+			this.prevLeapAmount = this.leapAmount;
+			float targetLeap = (!this.onGround() && !this.isClimbing() && !this.isInWater()) ? 1.0F : 0.0F;
+			this.leapAmount = Mth.clamp(this.leapAmount + Mth.clamp(targetLeap - this.leapAmount, -0.25F, 0.35F), 0.0F, 1.0F);
+		}
+	}
+
+	public float getLeapAmount(final float partialTicks) {
+		return Mth.lerp(partialTicks, this.prevLeapAmount, this.leapAmount);
+	}
+
+	@Override
+	public boolean isFood(final ItemStack stack) {
+		return stack.is(Items.SPIDER_EYE)
+			|| stack.is(Items.SLIME_BALL)
+			|| stack.is(Items.SWEET_BERRIES);
+	}
+
+	@Override
+	public @Nullable AgeableMob getBreedOffspring(final ServerLevel level, final AgeableMob otherParent) {
+		JumpingSpiderEntity baby = ModEntities.JUMPING_SPIDER.create(level, EntitySpawnReason.BREEDING);
+		if (baby != null) {
+			if (otherParent instanceof JumpingSpiderEntity partner && this.random.nextBoolean()) {
+				baby.setVariant(partner.getVariant());
+			} else {
+				baby.setVariant(this.getVariant());
+			}
+		}
+		return baby;
+	}
+
+	@Override
+	protected SoundEvent getAmbientSound() {
+		return SoundEvents.SPIDER_AMBIENT;
+	}
+
+	@Override
+	protected SoundEvent getHurtSound(final DamageSource source) {
+		return SoundEvents.SPIDER_HURT;
+	}
+
+	@Override
+	protected SoundEvent getDeathSound() {
+		return SoundEvents.SPIDER_DEATH;
+	}
+
+	@Override
+	protected void playStepSound(final BlockPos pos, final BlockState state) {
+		this.playSound(SoundEvents.SPIDER_STEP, 0.12F, 1.55F + this.random.nextFloat() * 0.2F);
+	}
+
+	@Override
+	public float getVoicePitch() {
+		return 1.55F + (this.random.nextFloat() - this.random.nextFloat()) * 0.2F;
+	}
+}

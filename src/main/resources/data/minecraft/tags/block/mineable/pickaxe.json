@@ -17,6 +17,11 @@
     "ir:brass_pipe",
     "ir:copper_spigot",
     "ir:brass_spigot",
-    "ir:crucible"
+    "ir:crucible",
+    "ir:pebble",
+    "ir:cobblestone_bricks",
+    "ir:cobblestone_brick_stairs",
+    "ir:mossy_cobblestone_bricks",
+    "ir:mossy_cobblestone_brick_stairs"
   ]
 }

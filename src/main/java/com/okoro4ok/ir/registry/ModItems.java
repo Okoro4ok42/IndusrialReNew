@@ -137,9 +137,17 @@ public final class ModItems {
 	public static final Item BRASS_SPIGOT = registerBlock("brass_spigot", ModBlocks.BRASS_SPIGOT, new Item.Properties());
 	public static final Item CRUCIBLE = registerBlock("crucible", ModBlocks.CRUCIBLE, new Item.Properties());
 	public static final Item SEWING_TABLE = registerBlock("sewing_table", ModBlocks.SEWING_TABLE, new Item.Properties());
+	public static final Item PEBBLE = registerBlock("pebble", ModBlocks.PEBBLE, new Item.Properties());
+	public static final Item COBBLESTONE_BRICKS = registerBlock("cobblestone_bricks", ModBlocks.COBBLESTONE_BRICKS, new Item.Properties());
+	public static final Item COBBLESTONE_BRICK_STAIRS = registerBlock("cobblestone_brick_stairs", ModBlocks.COBBLESTONE_BRICK_STAIRS, new Item.Properties());
+	public static final Item MOSSY_COBBLESTONE_BRICKS = registerBlock("mossy_cobblestone_bricks", ModBlocks.MOSSY_COBBLESTONE_BRICKS, new Item.Properties());
+	public static final Item MOSSY_COBBLESTONE_BRICK_STAIRS = registerBlock("mossy_cobblestone_brick_stairs", ModBlocks.MOSSY_COBBLESTONE_BRICK_STAIRS, new Item.Properties());
 
 	public static final Item GECKO_SPAWN_EGG = registerSpawnEgg("gecko_spawn_egg", ModEntities.GECKO);
 	public static final Item TOUCAN_SPAWN_EGG = registerSpawnEgg("toucan_spawn_egg", ModEntities.TOUCAN);
+	public static final Item OTTER_SPAWN_EGG = registerSpawnEgg("otter_spawn_egg", ModEntities.OTTER);
+	public static final Item JUMPING_SPIDER_SPAWN_EGG = registerSpawnEgg("jumping_spider_spawn_egg", ModEntities.JUMPING_SPIDER);
+	public static final Item ROLY_POLY_SPAWN_EGG = registerSpawnEgg("roly_poly_spawn_egg", ModEntities.ROLY_POLY);
 
 	public static final Item APPLE_HAT = registerHat("apple_hat");
 	public static final Item APPLE_WITH_ARROW_HAT = registerHat("apple_with_arrow_hat");
@@ -401,8 +409,16 @@ public final class ModItems {
 				output.accept(BRASS_SPIGOT);
 				output.accept(CRUCIBLE);
 				output.accept(SEWING_TABLE);
+				output.accept(PEBBLE);
+				output.accept(COBBLESTONE_BRICKS);
+				output.accept(COBBLESTONE_BRICK_STAIRS);
+				output.accept(MOSSY_COBBLESTONE_BRICKS);
+				output.accept(MOSSY_COBBLESTONE_BRICK_STAIRS);
 				output.accept(GECKO_SPAWN_EGG);
 				output.accept(TOUCAN_SPAWN_EGG);
+				output.accept(OTTER_SPAWN_EGG);
+				output.accept(JUMPING_SPIDER_SPAWN_EGG);
+				output.accept(ROLY_POLY_SPAWN_EGG);
 				ALL_HATS.forEach(output::accept);
 			})
 			.build()
@@ -475,6 +491,10 @@ public final class ModItems {
 			output.accept(TIN_DUST_BLOCK);
 			output.accept(SILVER_DUST_BLOCK);
 			output.accept(BRONZE_DUST_BLOCK);
+			output.accept(COBBLESTONE_BRICKS);
+			output.accept(COBBLESTONE_BRICK_STAIRS);
+			output.accept(MOSSY_COBBLESTONE_BRICKS);
+			output.accept(MOSSY_COBBLESTONE_BRICK_STAIRS);
 		});
 
 		CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.FUNCTIONAL_BLOCKS).register(output -> {
@@ -505,6 +525,7 @@ public final class ModItems {
 			output.accept(DEEPSLATE_SILVER_ORE);
 			output.accept(NETHER_SILVER_ORE);
 			output.accept(RAW_SILVER_BLOCK);
+			output.accept(PEBBLE);
 		});
 
 		CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.REDSTONE_BLOCKS).register(output -> {
@@ -560,6 +581,9 @@ public final class ModItems {
 		CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.SPAWN_EGGS).register(output -> {
 			output.accept(GECKO_SPAWN_EGG);
 			output.accept(TOUCAN_SPAWN_EGG);
+			output.accept(OTTER_SPAWN_EGG);
+			output.accept(JUMPING_SPIDER_SPAWN_EGG);
+			output.accept(ROLY_POLY_SPAWN_EGG);
 		});
 	}
 }
