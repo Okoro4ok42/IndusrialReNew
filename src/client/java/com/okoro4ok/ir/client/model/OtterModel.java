@@ -75,11 +75,12 @@ public class OtterModel extends EntityModel<CritterRenderState> {
 		float walkPos = state.walkAnimationPos;
 		float walkSpeed = Math.min(1.0F, state.walkAnimationSpeed);
 
-		// Show ONLY the exact pebble shape currently held by this otter in its dominant paw (left if 11% lefty, else right)
+		// Show the pebble ONLY when begging to trade with a stone-holding player (never while walking/swimming!)
+		boolean showPebble = state.hasPebble && state.begAmount > 0.05F;
 		int pVar = Mth.clamp(state.pebbleVariant, 0, 3);
 		for (int i = 0; i < 4; i++) {
-			this.leftPebbles[i].visible = state.hasPebble && state.leftHanded && i == pVar;
-			this.rightPebbles[i].visible = state.hasPebble && !state.leftHanded && i == pVar;
+			this.leftPebbles[i].visible = showPebble && state.leftHanded && i == pVar;
+			this.rightPebbles[i].visible = showPebble && !state.leftHanded && i == pVar;
 		}
 
 		// Head look (gentler while swimming)
@@ -107,15 +108,6 @@ public class OtterModel extends EntityModel<CritterRenderState> {
 			this.body2.xRot += Mth.sin(stride * 2.0F) * 0.05F * amp;
 			this.tail.yRot += Mth.sin(stride) * 0.28F * amp;
 			this.tail.xRot += 0.12F * amp;
-		}
-
-		// When carrying a pebble on land (and not swimming/begging), hold the dominant paw slightly forward so the pebble shows clearly!
-		if (state.hasPebble && land > 0.5F && state.begAmount < 0.2F) {
-			if (state.leftHanded) {
-				this.leftArm2.xRot -= 0.45F * land;
-			} else {
-				this.rightArm2.xRot -= 0.45F * land;
-			}
 		}
 
 		// Aquatic swimming & playful back-floating
@@ -183,35 +175,33 @@ public class OtterModel extends EntityModel<CritterRenderState> {
 	}
 
 	private static void addPebbleSubParts(final PartDefinition parent) {
-		// 0: Small pebble (compact 2x1x2 stone)
+		// All 4 pebble models have ZERO overlapping/coplanar faces and sit snugly 0.15px clear in front of the paw (ZERO Z-fighting, ZERO air gap!)
+		// 0: Small pebble (compact 2.0x1.0x2.0 stone)
 		parent.addOrReplaceChild(
 			"pebble_small",
 			CubeListBuilder.create().texOffs(0, 50).addBox(-1.00F, -0.50F, -1.00F, 2.00F, 1.00F, 2.00F),
-			PartPose.ZERO
+			PartPose.offset(0.00F, 0.00F, -1.15F)
 		);
-		// 1: Thick pebble (chunky 2.6x2.2x2.6 stepped rock)
+		// 1: Thick pebble (clean smooth 2.6x1.8x2.4 stone, no bump on top)
 		parent.addOrReplaceChild(
 			"pebble_thick",
-			CubeListBuilder.create()
-				.texOffs(0, 48).addBox(-1.40F, -1.00F, -1.40F, 2.80F, 1.60F, 2.80F)
-				.texOffs(4, 52).addBox(-1.00F, -1.70F, -1.00F, 2.00F, 0.80F, 2.00F),
-			PartPose.ZERO
+			CubeListBuilder.create().texOffs(0, 48).addBox(-1.30F, -0.90F, -1.20F, 2.60F, 1.80F, 2.40F),
+			PartPose.offset(0.00F, 0.00F, -1.35F)
 		);
-		// 2: Flat pancake pebble (wide flat 3.6x0.8x3.2 river disc)
+		// 2: Flat pancake pebble (3 strictly non-overlapping slabs -> ZERO coplanar Z-fighting!)
 		parent.addOrReplaceChild(
 			"pebble_flat",
 			CubeListBuilder.create()
-				.texOffs(16, 48).addBox(-1.80F, -0.45F, -1.40F, 3.60F, 0.80F, 2.80F)
-				.texOffs(16, 52).addBox(-1.40F, -0.45F, -1.80F, 2.80F, 0.80F, 3.60F),
-			PartPose.ZERO
+				.texOffs(16, 48).addBox(-1.30F, -0.40F, -1.30F, 2.60F, 0.80F, 2.60F)
+				.texOffs(16, 52).addBox(-1.80F, -0.40F, -0.95F, 0.50F, 0.80F, 1.90F)
+				.texOffs(20, 52).addBox(1.30F, -0.40F, -0.95F, 0.50F, 0.80F, 1.90F),
+			PartPose.offset(0.00F, 0.00F, -1.45F)
 		);
-		// 3: Elongated pebble (long 1.8x1.2x4.4 river stone)
+		// 3: Elongated pebble (clean smooth 4.0x0.9x1.8 river stone held across the paw, no bump on top)
 		parent.addOrReplaceChild(
 			"pebble_elongated",
-			CubeListBuilder.create()
-				.texOffs(0, 50).addBox(-0.90F, -0.60F, -2.20F, 1.80F, 1.00F, 4.40F)
-				.texOffs(4, 52).addBox(-0.60F, -1.10F, -1.40F, 1.20F, 0.60F, 2.80F),
-			PartPose.ZERO
+			CubeListBuilder.create().texOffs(0, 50).addBox(-2.00F, -0.45F, -0.90F, 4.00F, 0.90F, 1.80F),
+			PartPose.offset(0.00F, 0.00F, -1.05F)
 		);
 	}
 
@@ -257,7 +247,7 @@ public class OtterModel extends EntityModel<CritterRenderState> {
 			CubeListBuilder.create().texOffs(37, 9).mirror(false).addBox(-1.50F, -1.00F, -1.50F, 3.00F, 5.00F, 3.00F),
 			PartPose.offset(0.00F, 0.00F, 0.00F)
 		);
-		PartDefinition held_item = left_arm_2.addOrReplaceChild("held_item", CubeListBuilder.create(), PartPose.offset(0.00F, 3.50F, -1.50F));
+		PartDefinition held_item = left_arm_2.addOrReplaceChild("held_item", CubeListBuilder.create(), PartPose.offset(0.00F, 3.00F, -1.50F));
 		addPebbleSubParts(held_item);
 
 		PartDefinition right_arm = body.addOrReplaceChild("right_arm", CubeListBuilder.create(), PartPose.offset(-2.50F, 0.00F, -8.50F));
@@ -266,7 +256,7 @@ public class OtterModel extends EntityModel<CritterRenderState> {
 			CubeListBuilder.create().texOffs(25, 32).mirror(false).addBox(-1.50F, -1.00F, -1.50F, 3.00F, 5.00F, 3.00F),
 			PartPose.offset(0.00F, 0.00F, 0.00F)
 		);
-		PartDefinition held_item_right = right_arm_2.addOrReplaceChild("held_item_right", CubeListBuilder.create(), PartPose.offset(0.00F, 3.50F, -1.50F));
+		PartDefinition held_item_right = right_arm_2.addOrReplaceChild("held_item_right", CubeListBuilder.create(), PartPose.offset(0.00F, 3.00F, -1.50F));
 		addPebbleSubParts(held_item_right);
 
 		main.addOrReplaceChild(

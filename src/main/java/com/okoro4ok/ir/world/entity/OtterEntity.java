@@ -113,7 +113,8 @@ public class OtterEntity extends AbstractCritterEntity {
 
 	public OtterEntity(final EntityType<? extends Animal> entityType, final Level level) {
 		super(entityType, level);
-		this.moveControl = new SmoothSwimmingMoveControl<>(this, 85, 10, 0.35F, 0.65F, true);
+		// Responsive land (1.0F) and water (0.65F) speed modifiers so otters move briskly on both land and river!
+		this.moveControl = new SmoothSwimmingMoveControl<>(this, 85, 10, 0.65F, 1.0F, true);
 		this.lookControl = new SmoothSwimmingLookControl(this, 10);
 		this.setPathfindingMalus(PathType.WATER, 0.0F);
 		if (!level.isClientSide()) {
@@ -172,7 +173,7 @@ public class OtterEntity extends AbstractCritterEntity {
 	public static AttributeSupplier.Builder createAttributes() {
 		return Animal.createAnimalAttributes()
 			.add(Attributes.MAX_HEALTH, 10.0D)
-			.add(Attributes.MOVEMENT_SPEED, 0.28D)
+			.add(Attributes.MOVEMENT_SPEED, 0.34D)
 			.add(Attributes.ATTACK_DAMAGE, 2.0D);
 	}
 

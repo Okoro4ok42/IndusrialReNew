@@ -25,6 +25,10 @@ public class GeckoModel extends EntityModel<CritterRenderState> {
 	private final ModelPart tongue;
 	private final ModelPart tailBase;
 	private final ModelPart tailTip;
+	private final ModelPart legFrontLeft;
+	private final ModelPart legFrontRight;
+	private final ModelPart legBackLeft;
+	private final ModelPart legBackRight;
 	private final KeyframeAnimation idleAnimation;
 	private final KeyframeAnimation walkAnimation;
 	private final KeyframeAnimation climbAnimation;
@@ -39,6 +43,10 @@ public class GeckoModel extends EntityModel<CritterRenderState> {
 		this.tongue = this.jaw.getChild("tongue");
 		this.tailBase = this.body.getChild("tail_base");
 		this.tailTip = this.tailBase.getChild("tail_tip");
+		this.legFrontLeft = this.body.getChild("leg_front_left");
+		this.legFrontRight = this.body.getChild("leg_front_right");
+		this.legBackLeft = this.body.getChild("leg_back_left");
+		this.legBackRight = this.body.getChild("leg_back_right");
 		this.idleAnimation = GeckoAnimations.IDLE.bake(root);
 		this.walkAnimation = GeckoAnimations.WALK.bake(root);
 		this.climbAnimation = GeckoAnimations.CLIMB.bake(root);
@@ -63,7 +71,7 @@ public class GeckoModel extends EntityModel<CritterRenderState> {
 
 		// Fox-like pounce sneak/crouch + expressive S-wave tail wiggle before lunging at slimes
 		if (state.pounceCrouch > 0.01F) {
-			this.body.y += state.pounceCrouch * 0.60F;
+			this.body.y += state.pounceCrouch * 0.45F;
 			this.body.xRot += state.pounceCrouch * 0.10F;
 			this.head.xRot -= state.pounceCrouch * 0.14F;
 			if (state.pounceWiggle > 0.01F) {
@@ -73,6 +81,22 @@ public class GeckoModel extends EntityModel<CritterRenderState> {
 				this.tailBase.yRot += wiggle * 0.55F * state.pounceCrouch;
 				this.tailTip.yRot += tipWiggle * 0.72F * state.pounceCrouch;
 				this.tailBase.xRot += 0.12F * state.pounceCrouch;
+			}
+		}
+
+		// Keep all 4 feet cleanly planted on the ground during idle breathing & crouching so paws NEVER sink into the ground!
+		if (state.climbAmount <= 0.25F && state.ceilingAmount <= 0.25F) {
+			float bodyDeltaY = this.body.y - (-2.55F);
+			if (Math.abs(bodyDeltaY) > 0.001F && state.walkAnimationSpeed < 0.05F) {
+				this.legFrontLeft.y -= bodyDeltaY;
+				this.legFrontRight.y -= bodyDeltaY;
+				this.legBackLeft.y -= bodyDeltaY;
+				this.legBackRight.y -= bodyDeltaY;
+			} else if (bodyDeltaY > 0.0F) {
+				this.legFrontLeft.y -= bodyDeltaY;
+				this.legFrontRight.y -= bodyDeltaY;
+				this.legBackLeft.y -= bodyDeltaY;
+				this.legBackRight.y -= bodyDeltaY;
 			}
 		}
 

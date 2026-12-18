@@ -32,10 +32,10 @@ public class PebbleBlock extends Block implements SimpleWaterloggedBlock {
 	public static final BooleanProperty WATERLOGGED = BlockStateProperties.WATERLOGGED;
 
 	public static final VoxelShape SHAPE_SMALL = Block.box(6.0, 0.0, 6.0, 10.0, 1.0, 10.0);
-	public static final VoxelShape SHAPE_THICK = Block.box(5.0, 0.0, 5.0, 11.0, 3.0, 11.0);
+	public static final VoxelShape SHAPE_THICK = Block.box(5.0, 0.0, 5.0, 11.0, 2.0, 11.0);
 	public static final VoxelShape SHAPE_FLAT_NS = Block.box(4.0, 0.0, 4.0, 12.0, 1.0, 12.0);
-	public static final VoxelShape SHAPE_ELONGATED_NS = Block.box(6.0, 0.0, 3.0, 10.0, 2.0, 13.0);
-	public static final VoxelShape SHAPE_ELONGATED_EW = Block.box(3.0, 0.0, 6.0, 13.0, 2.0, 10.0);
+	public static final VoxelShape SHAPE_ELONGATED_NS = Block.box(6.0, 0.0, 3.0, 10.0, 1.0, 13.0);
+	public static final VoxelShape SHAPE_ELONGATED_EW = Block.box(3.0, 0.0, 6.0, 13.0, 1.0, 10.0);
 
 	private final VoxelShape shapeNS;
 	private final VoxelShape shapeEW;

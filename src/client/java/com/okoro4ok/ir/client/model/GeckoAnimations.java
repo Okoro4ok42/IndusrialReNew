@@ -12,7 +12,7 @@ public final class GeckoAnimations {
         .looping()
         .addAnimation("body", new AnimationChannel(AnimationChannel.Targets.POSITION,
             new Keyframe(0.00F, KeyframeAnimations.posVec(0.00F, 0.00F, 0.00F), AnimationChannel.Interpolations.CATMULLROM),
-            new Keyframe(1.20F, KeyframeAnimations.posVec(0.00F, -0.12F, 0.00F), AnimationChannel.Interpolations.CATMULLROM),
+            new Keyframe(1.20F, KeyframeAnimations.posVec(0.00F, 0.14F, 0.00F), AnimationChannel.Interpolations.CATMULLROM),
             new Keyframe(2.40F, KeyframeAnimations.posVec(0.00F, 0.00F, 0.00F), AnimationChannel.Interpolations.CATMULLROM)
         ))
         .addAnimation("head", new AnimationChannel(AnimationChannel.Targets.ROTATION,
@@ -38,9 +38,9 @@ public final class GeckoAnimations {
         .looping()
         .addAnimation("body", new AnimationChannel(AnimationChannel.Targets.POSITION,
             new Keyframe(0.00F, KeyframeAnimations.posVec(0.00F, 0.00F, 0.00F), AnimationChannel.Interpolations.CATMULLROM),
-            new Keyframe(0.10F, KeyframeAnimations.posVec(0.00F, -0.28F, 0.00F), AnimationChannel.Interpolations.CATMULLROM),
+            new Keyframe(0.10F, KeyframeAnimations.posVec(0.00F, 0.20F, 0.00F), AnimationChannel.Interpolations.CATMULLROM),
             new Keyframe(0.19F, KeyframeAnimations.posVec(0.00F, 0.00F, 0.00F), AnimationChannel.Interpolations.CATMULLROM),
-            new Keyframe(0.28F, KeyframeAnimations.posVec(0.00F, -0.28F, 0.00F), AnimationChannel.Interpolations.CATMULLROM),
+            new Keyframe(0.28F, KeyframeAnimations.posVec(0.00F, 0.20F, 0.00F), AnimationChannel.Interpolations.CATMULLROM),
             new Keyframe(0.38F, KeyframeAnimations.posVec(0.00F, 0.00F, 0.00F), AnimationChannel.Interpolations.CATMULLROM)
         ))
         .addAnimation("body", new AnimationChannel(AnimationChannel.Targets.ROTATION,
