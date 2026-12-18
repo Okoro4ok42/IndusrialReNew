@@ -1,6 +1,7 @@
 package com.okoro4ok.ir.world.entity;
 
 import java.util.EnumSet;
+import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -10,6 +11,7 @@ import net.minecraft.tags.BlockTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.ai.navigation.GroundPathNavigation;
 import net.minecraft.world.entity.ai.navigation.PathNavigation;
@@ -258,6 +260,13 @@ public abstract class AbstractClimbingCritterEntity extends AbstractCritterEntit
 	}
 
 	@Override
+	public boolean isPushable() {
+		// Vanilla LivingEntity.isPushable() returns false whenever onClimbable() is true,
+		// which caused climbing mobs to pass straight through each other!
+		return this.isAlive() && !this.isSpectator();
+	}
+
+	@Override
 	public boolean causeFallDamage(final double fallDistance, final float damageMultiplier, final DamageSource source) {
 		return false;
 	}
@@ -284,9 +293,73 @@ public abstract class AbstractClimbingCritterEntity extends AbstractCritterEntit
 		if (!this.level().isClientSide()) {
 			this.tickDailyTreeSchedule();
 			this.updateServerTreeClimbing();
+			if (this.isClimbing()) {
+				this.pushApartClimbingNeighbors();
+			}
 		} else {
 			this.updateClientClimbInterpolation();
 		}
+	}
+
+	/**
+	 * Enforces solid physical separation between climbing mobs so they collide and push each other
+	 * apart along the wall or ceiling instead of overlapping or phasing through one another.
+	 */
+	private void pushApartClimbingNeighbors() {
+		Direction face = this.getClimbFace();
+		if (face == null) {
+			return;
+		}
+		AABB probe = this.getBoundingBox().inflate(0.06D);
+		List<LivingEntity> nearby = this.level().getEntitiesOfClass(
+			LivingEntity.class,
+			probe,
+			other -> other != this && other.isAlive() && !other.isSpectator() && !this.isPassengerOfSameVehicle(other)
+		);
+		if (nearby.isEmpty()) {
+			return;
+		}
+		double pushX = 0.0D;
+		double pushY = 0.0D;
+		double pushZ = 0.0D;
+		for (LivingEntity other : nearby) {
+			double dx = this.getX() - other.getX();
+			double dy = (this.getY() + this.getBbHeight() * 0.5D) - (other.getY() + other.getBbHeight() * 0.5D);
+			double dz = this.getZ() - other.getZ();
+			if (face == Direction.UP) {
+				dy = 0.0D;
+			} else if (face.getAxis() == Direction.Axis.X) {
+				dx = 0.0D;
+			} else if (face.getAxis() == Direction.Axis.Z) {
+				dz = 0.0D;
+			}
+			double distSq = dx * dx + dy * dy + dz * dz;
+			if (distSq < 0.0001D) {
+				double angle = (this.getId() * 1.7D) % (Math.PI * 2.0D);
+				if (face == Direction.UP) {
+					dx = Math.cos(angle);
+					dz = Math.sin(angle);
+				} else if (face.getAxis() == Direction.Axis.X) {
+					dz = Math.cos(angle);
+					dy = Math.sin(angle) * 0.5D;
+				} else {
+					dx = Math.cos(angle);
+					dy = Math.sin(angle) * 0.5D;
+				}
+				distSq = dx * dx + dy * dy + dz * dz;
+			}
+			double inv = 1.0D / Math.sqrt(distSq);
+			double strength = 0.085D;
+			pushX += dx * inv * strength;
+			pushY += dy * inv * strength;
+			pushZ += dz * inv * strength;
+		}
+		Vec3 cur = this.getDeltaMovement();
+		this.setDeltaMovement(
+			Mth.clamp(cur.x + pushX, -0.22D, 0.22D),
+			Mth.clamp(cur.y + pushY, -0.22D, 0.22D),
+			Mth.clamp(cur.z + pushZ, -0.22D, 0.22D)
+		);
 	}
 
 	/**
@@ -366,14 +439,14 @@ public abstract class AbstractClimbingCritterEntity extends AbstractCritterEntit
 	}
 
 	/**
-	 * Surface climbing priority:
+	 * Surface climbing priority (ONLY full solid blocks — never trapdoors, slabs, stairs, fences, or thin partial blocks!):
 	 * 3 = Tree bark / wooden logs (#minecraft:logs) — strongest preference
 	 * 2 = Any foliage (#minecraft:leaves) or wood planks (#minecraft:planks)
-	 * 1 = Any other solid collidable block face
-	 * 0 = Non-solid / air / liquid
+	 * 1 = Any other full solid collidable block face
+	 * 0 = Non-full / partial block (trapdoors, slabs, stairs, fences, doors) or air / liquid
 	 */
 	protected int getSurfacePriority(final BlockState state, final BlockPos pos) {
-		if (state.getCollisionShape(this.level(), pos).isEmpty()) {
+		if (!state.isCollisionShapeFullBlock(this.level(), pos)) {
 			return 0;
 		}
 		if (state.is(BlockTags.LOGS)) {
@@ -591,7 +664,7 @@ public abstract class AbstractClimbingCritterEntity extends AbstractCritterEntit
 				for (int z = z0; z <= z1; z++) {
 					cursor.set(x, y, z);
 					BlockState state = level.getBlockState(cursor);
-					if (!state.getCollisionShape(level, cursor).isEmpty()) {
+					if (state.isCollisionShapeFullBlock(level, cursor)) {
 						return true;
 					}
 				}
@@ -601,8 +674,8 @@ public abstract class AbstractClimbingCritterEntity extends AbstractCritterEntit
 	}
 
 	/**
-	 * Finds the exact world Y of the lowest solid underside directly above the gecko's bounding box,
-	 * or {@link Double#NaN} if no ceiling block is overhead.
+	 * Finds the exact world Y of the lowest full-block underside directly above the critter's bounding box,
+	 * or {@link Double#NaN} if no full ceiling block is overhead.
 	 */
 	protected double findCeilingBottomY() {
 		AABB box = this.getBoundingBox();
@@ -623,9 +696,8 @@ public abstract class AbstractClimbingCritterEntity extends AbstractCritterEntit
 				for (int z = z0; z <= z1; z++) {
 					cursor.set(x, y, z);
 					BlockState state = level.getBlockState(cursor);
-					var shape = state.getCollisionShape(level, cursor);
-					if (!shape.isEmpty()) {
-						double bottom = cursor.getY() + shape.min(Direction.Axis.Y);
+					if (state.isCollisionShapeFullBlock(level, cursor)) {
+						double bottom = cursor.getY();
 						if (bottom >= box.maxY - 0.06D && bottom <= box.maxY + 0.32D && bottom < bestBottom) {
 							bestBottom = bottom;
 						}
@@ -637,8 +709,8 @@ public abstract class AbstractClimbingCritterEntity extends AbstractCritterEntit
 	}
 
 	/**
-	 * Verifies that a solid ceiling block covers a centered probe footprint at {@code (centerX, probeY, centerZ)}
-	 * before stepping outward, so the gecko never walks its hitbox off a block edge and wedges on the side face.
+	 * Verifies that a full solid ceiling block covers a centered probe footprint at {@code (centerX, probeY, centerZ)}
+	 * before stepping outward, so the critter never walks off a block edge or onto a partial block.
 	 */
 	protected boolean hasCeilingAt(final double centerX, final double probeY, final double centerZ) {
 		double r = 0.14D;
@@ -655,7 +727,7 @@ public abstract class AbstractClimbingCritterEntity extends AbstractCritterEntit
 				for (int z = z0; z <= z1; z++) {
 					cursor.set(x, y, z);
 					BlockState state = level.getBlockState(cursor);
-					if (!state.getCollisionShape(level, cursor).isEmpty()) {
+					if (state.isCollisionShapeFullBlock(level, cursor)) {
 						return true;
 					}
 				}
@@ -705,8 +777,8 @@ public abstract class AbstractClimbingCritterEntity extends AbstractCritterEntit
 		double probe = 0.15D;
 		// Require the central torso core to touch the vertical face — never cling/perch off a tiny corner!
 		double shrink = Math.min(0.20D, this.getBbWidth() * 0.28D);
-		double minY = box.minY + 0.04D;
-		double maxY = Math.max(minY + 0.05D, box.maxY - 0.04D);
+		double minY = box.minY + 0.10D;
+		double maxY = Math.max(minY + 0.06D, box.maxY - 0.04D);
 
 		AABB surfaceProbe = switch (dir) {
 			case NORTH -> new AABB(box.minX + shrink, minY, box.minZ - probe, box.maxX - shrink, maxY, box.minZ - 0.005D);
@@ -1294,7 +1366,8 @@ public abstract class AbstractClimbingCritterEntity extends AbstractCritterEntit
 			this.mob.setGoalClimbingActive(true);
 			this.faceIntoSurface(this.climbDir);
 			this.mob.setClimbFace(this.climbDir);
-			this.mob.setDeltaMovement(Vec3.ZERO);
+			// Damp motion smoothly instead of hard-zeroing so entity-to-entity climbing collisions still separate!
+			this.mob.setDeltaMovement(this.mob.getDeltaMovement().scale(0.35D));
 			this.mob.resetFallDistance();
 
 			// If a scheduled clear-weather ground outing begins, head down right away!

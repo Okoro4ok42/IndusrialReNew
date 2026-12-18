@@ -117,10 +117,14 @@ public class CritterRenderer<T extends AbstractCritterEntity, M extends EntityMo
 			state.swimAmount = otter.getSwimAmount(partialTicks);
 			state.floating = otter.isFloating();
 			state.eatAmount = otter.getEatAmount(partialTicks);
+			state.begAmount = otter.getBegAmount(partialTicks);
+			state.hasPebble = otter.hasPebble();
 		} else {
 			state.swimAmount = 0.0F;
 			state.floating = false;
 			state.eatAmount = 0.0F;
+			state.begAmount = 0.0F;
+			state.hasPebble = false;
 		}
 
 		if (entity instanceof JumpingSpiderEntity spider) {

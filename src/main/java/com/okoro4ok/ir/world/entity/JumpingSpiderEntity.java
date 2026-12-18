@@ -1,6 +1,9 @@
 package com.okoro4ok.ir.world.entity;
 
 import com.okoro4ok.ir.registry.ModEntities;
+import java.util.Comparator;
+import java.util.EnumSet;
+import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
@@ -44,6 +47,7 @@ public class JumpingSpiderEntity extends AbstractClimbingCritterEntity {
 	);
 
 	private int hopCooldown = 60;
+	private boolean huntingPrey;
 	private float prevLeapAmount;
 	private float leapAmount;
 
@@ -98,6 +102,17 @@ public class JumpingSpiderEntity extends AbstractClimbingCritterEntity {
 	}
 
 	@Override
+	protected void registerGoals() {
+		super.registerGoals();
+		this.goalSelector.addGoal(2, new SpiderHuntRolyPolyGoal(this));
+	}
+
+	@Override
+	protected boolean isActivelyHunting() {
+		return this.huntingPrey;
+	}
+
+	@Override
 	protected boolean usesHomeTreeSchedule() {
 		// Freely climbs any walls, tree bark, leaves, rocks, and upside-down ceilings without being locked to a single tree!
 		return false;
@@ -105,7 +120,7 @@ public class JumpingSpiderEntity extends AbstractClimbingCritterEntity {
 
 	@Override
 	protected int getSurfacePriority(final BlockState state, final BlockPos pos) {
-		if (state.getCollisionShape(this.level(), pos).isEmpty()) {
+		if (!state.isCollisionShapeFullBlock(this.level(), pos)) {
 			return 0;
 		}
 		if (state.is(BlockTags.LOGS) || state.is(BlockTags.LEAVES)) {
@@ -197,5 +212,103 @@ public class JumpingSpiderEntity extends AbstractClimbingCritterEntity {
 	@Override
 	public float getVoicePitch() {
 		return 1.55F + (this.random.nextFloat() - this.random.nextFloat()) * 0.2F;
+	}
+
+	/**
+	 * Jumping spider hunting goal: stalks nearby roly-polys, leaps onto them,
+	 * and eats them with a 30% chance (70% chance the roly-poly bounces away and curls into a ball).
+	 */
+	private static final class SpiderHuntRolyPolyGoal extends Goal {
+		private static final double DETECT_RANGE = 7.0D;
+		private static final double LEAP_RANGE = 3.0D;
+
+		private final JumpingSpiderEntity spider;
+		private @Nullable RolyPolyEntity target;
+		private int ticks;
+		private int cooldown;
+		private boolean leaped;
+
+		private SpiderHuntRolyPolyGoal(final JumpingSpiderEntity spider) {
+			this.spider = spider;
+			this.setFlags(EnumSet.of(Flag.MOVE, Flag.LOOK, Flag.JUMP));
+		}
+
+		@Override
+		public boolean canUse() {
+			if (this.cooldown > 0) {
+				this.cooldown--;
+				return false;
+			}
+			if (this.spider.isBaby() || this.spider.isClimbing() || this.spider.isInWater()) {
+				return false;
+			}
+			List<RolyPolyEntity> prey = this.spider.level().getEntitiesOfClass(
+				RolyPolyEntity.class,
+				this.spider.getBoundingBox().inflate(DETECT_RANGE, 3.0D, DETECT_RANGE),
+				rolyPoly -> rolyPoly.isAvailablePrey() && this.spider.hasLineOfSight(rolyPoly)
+			);
+			this.target = prey.stream()
+				.min(Comparator.comparingDouble(this.spider::distanceToSqr))
+				.orElse(null);
+			return this.target != null;
+		}
+
+		@Override
+		public boolean canContinueToUse() {
+			return this.target != null
+				&& this.target.isAvailablePrey()
+				&& this.ticks < 90
+				&& this.spider.distanceToSqr(this.target) <= (DETECT_RANGE + 2.0D) * (DETECT_RANGE + 2.0D);
+		}
+
+		@Override
+		public void start() {
+			this.ticks = 0;
+			this.leaped = false;
+			this.spider.huntingPrey = true;
+		}
+
+		@Override
+		public void tick() {
+			if (this.target == null || !this.target.isAvailablePrey()) {
+				return;
+			}
+			this.ticks++;
+			this.spider.getLookControl().setLookAt(this.target, 45.0F, 45.0F);
+			double dist = this.spider.distanceTo(this.target);
+
+			if (dist <= 1.20D) {
+				boolean eaten = this.target.tryPredatorAttack(this.spider);
+				if (eaten) {
+					this.spider.playSound(SoundEvents.GENERIC_EAT.value(), 0.55F, 1.55F);
+				}
+				this.target = null;
+				return;
+			}
+
+			if (!this.leaped && dist <= LEAP_RANGE && this.spider.onGround()) {
+				Vec3 toTarget = this.target.position().subtract(this.spider.position());
+				double hLen = Math.max(0.001D, Math.hypot(toTarget.x, toTarget.z));
+				this.spider.setDeltaMovement(
+					(toTarget.x / hLen) * 0.44D,
+					0.34D,
+					(toTarget.z / hLen) * 0.44D
+				);
+				this.spider.setOnGround(false);
+				this.spider.playSound(SoundEvents.SPIDER_STEP, 0.35F, 1.75F);
+				this.leaped = true;
+			} else if (this.spider.onGround()) {
+				this.spider.getNavigation().moveTo(this.target, 1.15D);
+			}
+		}
+
+		@Override
+		public void stop() {
+			this.spider.huntingPrey = false;
+			this.spider.getNavigation().stop();
+			this.target = null;
+			this.leaped = false;
+			this.cooldown = 110;
+		}
 	}
 }

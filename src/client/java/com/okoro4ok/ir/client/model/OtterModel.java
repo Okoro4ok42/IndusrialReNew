@@ -131,6 +131,29 @@ public class OtterModel extends EntityModel<CritterRenderState> {
 			this.leftArm2.zRot -= 0.28F * eat;
 			this.rightArm2.zRot += 0.28F * eat;
 		}
+
+		// Adorable cat-like begging animation: stands upright on two hind legs and waves front paws!
+		if (state.begAmount > 0.01F) {
+			float beg = state.begAmount * land;
+			float pawWave = Mth.sin(age * 0.55F);
+			this.body.xRot -= 1.08F * beg;
+			this.body.y -= 1.55F * beg;
+			this.tail.xRot += 0.85F * beg;
+			this.head.xRot += 0.88F * beg;
+			this.head.zRot += Mth.sin(age * 0.16F) * 0.14F * beg;
+			this.leftArm.xRot += (-0.35F + pawWave * 0.42F) * beg;
+			this.rightArm.xRot += (-0.35F - pawWave * 0.42F) * beg;
+			this.leftArm2.zRot -= 0.18F * beg;
+			this.rightArm2.zRot += 0.18F * beg;
+		}
+
+		// Classic old-Minecraft baby proportions: adorable oversized head on a small body!
+		if (state.isBaby) {
+			this.headRotation.xScale = 1.68F;
+			this.headRotation.yScale = 1.68F;
+			this.headRotation.zScale = 1.68F;
+			this.headRotation.y -= 0.45F;
+		}
 	}
 
 	public static LayerDefinition createBodyLayer() {

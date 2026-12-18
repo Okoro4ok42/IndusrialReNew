@@ -101,6 +101,31 @@ public final class ModWorldgen {
 		IndustrialReNew.id("pebbles")
 	);
 
+	public static final ResourceKey<PlacedFeature> HOLLOW_OAK_LOG_PLACED = ResourceKey.create(
+		Registries.PLACED_FEATURE,
+		IndustrialReNew.id("hollow_oak_log")
+	);
+	public static final ResourceKey<PlacedFeature> HOLLOW_BIRCH_LOG_PLACED = ResourceKey.create(
+		Registries.PLACED_FEATURE,
+		IndustrialReNew.id("hollow_birch_log")
+	);
+	public static final ResourceKey<PlacedFeature> HOLLOW_SPRUCE_LOG_PLACED = ResourceKey.create(
+		Registries.PLACED_FEATURE,
+		IndustrialReNew.id("hollow_spruce_log")
+	);
+	public static final ResourceKey<PlacedFeature> HOLLOW_JUNGLE_LOG_PLACED = ResourceKey.create(
+		Registries.PLACED_FEATURE,
+		IndustrialReNew.id("hollow_jungle_log")
+	);
+	public static final ResourceKey<PlacedFeature> HOLLOW_ACACIA_LOG_PLACED = ResourceKey.create(
+		Registries.PLACED_FEATURE,
+		IndustrialReNew.id("hollow_acacia_log")
+	);
+	public static final ResourceKey<PlacedFeature> HOLLOW_DARK_OAK_LOG_PLACED = ResourceKey.create(
+		Registries.PLACED_FEATURE,
+		IndustrialReNew.id("hollow_dark_oak_log")
+	);
+
 	private ModWorldgen() {
 	}
 
@@ -140,6 +165,37 @@ public final class ModWorldgen {
 			BiomeSelectors.foundInOverworld(),
 			GenerationStep.Decoration.VEGETAL_DECORATION,
 			PEBBLES_PLACED
+		);
+
+		BiomeModifications.addFeature(
+			BiomeSelectors.includeByKey(Biomes.FOREST, Biomes.FLOWER_FOREST, Biomes.DAPPLED_FOREST, Biomes.PLAINS),
+			GenerationStep.Decoration.VEGETAL_DECORATION,
+			HOLLOW_OAK_LOG_PLACED
+		);
+		BiomeModifications.addFeature(
+			BiomeSelectors.includeByKey(Biomes.BIRCH_FOREST, Biomes.OLD_GROWTH_BIRCH_FOREST, Biomes.FOREST, Biomes.FLOWER_FOREST),
+			GenerationStep.Decoration.VEGETAL_DECORATION,
+			HOLLOW_BIRCH_LOG_PLACED
+		);
+		BiomeModifications.addFeature(
+			BiomeSelectors.includeByKey(Biomes.TAIGA, Biomes.OLD_GROWTH_SPRUCE_TAIGA, Biomes.OLD_GROWTH_PINE_TAIGA, Biomes.SNOWY_TAIGA),
+			GenerationStep.Decoration.VEGETAL_DECORATION,
+			HOLLOW_SPRUCE_LOG_PLACED
+		);
+		BiomeModifications.addFeature(
+			BiomeSelectors.includeByKey(Biomes.JUNGLE, Biomes.SPARSE_JUNGLE, Biomes.BAMBOO_JUNGLE),
+			GenerationStep.Decoration.VEGETAL_DECORATION,
+			HOLLOW_JUNGLE_LOG_PLACED
+		);
+		BiomeModifications.addFeature(
+			BiomeSelectors.includeByKey(Biomes.SAVANNA, Biomes.SAVANNA_PLATEAU, Biomes.WINDSWEPT_SAVANNA),
+			GenerationStep.Decoration.VEGETAL_DECORATION,
+			HOLLOW_ACACIA_LOG_PLACED
+		);
+		BiomeModifications.addFeature(
+			BiomeSelectors.includeByKey(Biomes.DARK_FOREST),
+			GenerationStep.Decoration.VEGETAL_DECORATION,
+			HOLLOW_DARK_OAK_LOG_PLACED
 		);
 
 		BiomeModifications.addSpawn(

@@ -138,6 +138,15 @@ public final class ModItems {
 	public static final Item CRUCIBLE = registerBlock("crucible", ModBlocks.CRUCIBLE, new Item.Properties());
 	public static final Item SEWING_TABLE = registerBlock("sewing_table", ModBlocks.SEWING_TABLE, new Item.Properties());
 	public static final Item PEBBLE = registerBlock("pebble", ModBlocks.PEBBLE, new Item.Properties());
+	public static final Item THICK_PEBBLE = registerBlock("thick_pebble", ModBlocks.THICK_PEBBLE, new Item.Properties());
+	public static final Item FLAT_PEBBLE = registerBlock("flat_pebble", ModBlocks.FLAT_PEBBLE, new Item.Properties());
+	public static final Item ELONGATED_PEBBLE = registerBlock("elongated_pebble", ModBlocks.ELONGATED_PEBBLE, new Item.Properties());
+	public static final Item HOLLOW_OAK_LOG = registerBlock("hollow_oak_log", ModBlocks.HOLLOW_OAK_LOG, new Item.Properties().cookingFuel(ContextIntProviders.COOKING_TIME_WOOD_BLOCKS));
+	public static final Item HOLLOW_BIRCH_LOG = registerBlock("hollow_birch_log", ModBlocks.HOLLOW_BIRCH_LOG, new Item.Properties().cookingFuel(ContextIntProviders.COOKING_TIME_WOOD_BLOCKS));
+	public static final Item HOLLOW_SPRUCE_LOG = registerBlock("hollow_spruce_log", ModBlocks.HOLLOW_SPRUCE_LOG, new Item.Properties().cookingFuel(ContextIntProviders.COOKING_TIME_WOOD_BLOCKS));
+	public static final Item HOLLOW_JUNGLE_LOG = registerBlock("hollow_jungle_log", ModBlocks.HOLLOW_JUNGLE_LOG, new Item.Properties().cookingFuel(ContextIntProviders.COOKING_TIME_WOOD_BLOCKS));
+	public static final Item HOLLOW_ACACIA_LOG = registerBlock("hollow_acacia_log", ModBlocks.HOLLOW_ACACIA_LOG, new Item.Properties().cookingFuel(ContextIntProviders.COOKING_TIME_WOOD_BLOCKS));
+	public static final Item HOLLOW_DARK_OAK_LOG = registerBlock("hollow_dark_oak_log", ModBlocks.HOLLOW_DARK_OAK_LOG, new Item.Properties().cookingFuel(ContextIntProviders.COOKING_TIME_WOOD_BLOCKS));
 	public static final Item COBBLESTONE_BRICKS = registerBlock("cobblestone_bricks", ModBlocks.COBBLESTONE_BRICKS, new Item.Properties());
 	public static final Item COBBLESTONE_BRICK_STAIRS = registerBlock("cobblestone_brick_stairs", ModBlocks.COBBLESTONE_BRICK_STAIRS, new Item.Properties());
 	public static final Item MOSSY_COBBLESTONE_BRICKS = registerBlock("mossy_cobblestone_bricks", ModBlocks.MOSSY_COBBLESTONE_BRICKS, new Item.Properties());
@@ -410,6 +419,15 @@ public final class ModItems {
 				output.accept(CRUCIBLE);
 				output.accept(SEWING_TABLE);
 				output.accept(PEBBLE);
+				output.accept(THICK_PEBBLE);
+				output.accept(FLAT_PEBBLE);
+				output.accept(ELONGATED_PEBBLE);
+				output.accept(HOLLOW_OAK_LOG);
+				output.accept(HOLLOW_BIRCH_LOG);
+				output.accept(HOLLOW_SPRUCE_LOG);
+				output.accept(HOLLOW_JUNGLE_LOG);
+				output.accept(HOLLOW_ACACIA_LOG);
+				output.accept(HOLLOW_DARK_OAK_LOG);
 				output.accept(COBBLESTONE_BRICKS);
 				output.accept(COBBLESTONE_BRICK_STAIRS);
 				output.accept(MOSSY_COBBLESTONE_BRICKS);
@@ -495,6 +513,12 @@ public final class ModItems {
 			output.accept(COBBLESTONE_BRICK_STAIRS);
 			output.accept(MOSSY_COBBLESTONE_BRICKS);
 			output.accept(MOSSY_COBBLESTONE_BRICK_STAIRS);
+			output.accept(HOLLOW_OAK_LOG);
+			output.accept(HOLLOW_BIRCH_LOG);
+			output.accept(HOLLOW_SPRUCE_LOG);
+			output.accept(HOLLOW_JUNGLE_LOG);
+			output.accept(HOLLOW_ACACIA_LOG);
+			output.accept(HOLLOW_DARK_OAK_LOG);
 		});
 
 		CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.FUNCTIONAL_BLOCKS).register(output -> {
@@ -526,6 +550,15 @@ public final class ModItems {
 			output.accept(NETHER_SILVER_ORE);
 			output.accept(RAW_SILVER_BLOCK);
 			output.accept(PEBBLE);
+			output.accept(THICK_PEBBLE);
+			output.accept(FLAT_PEBBLE);
+			output.accept(ELONGATED_PEBBLE);
+			output.accept(HOLLOW_OAK_LOG);
+			output.accept(HOLLOW_BIRCH_LOG);
+			output.accept(HOLLOW_SPRUCE_LOG);
+			output.accept(HOLLOW_JUNGLE_LOG);
+			output.accept(HOLLOW_ACACIA_LOG);
+			output.accept(HOLLOW_DARK_OAK_LOG);
 		});
 
 		CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.REDSTONE_BLOCKS).register(output -> {

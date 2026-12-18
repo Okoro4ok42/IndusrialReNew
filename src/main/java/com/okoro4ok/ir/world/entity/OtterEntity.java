@@ -1,8 +1,14 @@
 package com.okoro4ok.ir.world.entity;
 
+import com.okoro4ok.ir.registry.ModBlocks;
 import com.okoro4ok.ir.registry.ModEntities;
+import com.okoro4ok.ir.registry.ModItems;
 import com.okoro4ok.ir.registry.ModSounds;
+import java.util.Comparator;
+import java.util.EnumSet;
+import java.util.List;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -12,6 +18,7 @@ import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.DifficultyInstance;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
@@ -19,6 +26,7 @@ import net.minecraft.world.entity.AgeableMob;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MoverType;
+import net.minecraft.world.entity.SpawnGroupData;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.control.SmoothSwimmingLookControl;
@@ -35,23 +43,35 @@ import net.minecraft.world.entity.ai.goal.TemptGoal;
 import net.minecraft.world.entity.ai.navigation.AmphibiousPathNavigation;
 import net.minecraft.world.entity.ai.navigation.PathNavigation;
 import net.minecraft.world.entity.animal.Animal;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
+import net.minecraft.world.level.ServerLevelAccessor;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.NoteBlockInstrument;
 import net.minecraft.world.level.pathfinder.PathType;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 /**
  * Amphibious river otter ported from Critters and Companions:
- * swims smoothly underwater, occasionally floats playfully on its back at the surface,
- * waddles on riverbanks/beaches, eats fish, and breeds with cod/salmon/tropical fish.
+ * - Swims smoothly underwater and occasionally floats playfully on its back.
+ * - Spawns with a favorite pebble (1 of 4 shapes) with a 60% chance.
+ * - Stands on its hind legs and begs like a cat when a player shows any stone block.
+ * - Trades its pebble for a dropped stone block!
  */
 public class OtterEntity extends AbstractCritterEntity {
+	public static final int PEBBLE_VARIANT_COUNT = 4;
+
 	private static final EntityDataAccessor<Boolean> DATA_FLOATING = SynchedEntityData.defineId(
 		OtterEntity.class,
 		EntityDataSerializers.BOOLEAN
@@ -60,22 +80,40 @@ public class OtterEntity extends AbstractCritterEntity {
 		OtterEntity.class,
 		EntityDataSerializers.BOOLEAN
 	);
+	private static final EntityDataAccessor<Boolean> DATA_BEGGING = SynchedEntityData.defineId(
+		OtterEntity.class,
+		EntityDataSerializers.BOOLEAN
+	);
+	private static final EntityDataAccessor<Boolean> DATA_HAS_PEBBLE = SynchedEntityData.defineId(
+		OtterEntity.class,
+		EntityDataSerializers.BOOLEAN
+	);
+	private static final EntityDataAccessor<Integer> DATA_PEBBLE_VARIANT = SynchedEntityData.defineId(
+		OtterEntity.class,
+		EntityDataSerializers.INT
+	);
 
 	private int floatTicks;
 	private int floatCooldown = 120;
 	private int eatTicks;
 
-	// Client-side smoothed swim & eat blend
+	// Client-side smoothed swim, eat, and cat-like begging blend
 	private float prevSwimAmount;
 	private float swimAmount;
 	private float prevEatAmount;
 	private float eatAmount;
+	private float prevBegAmount;
+	private float begAmount;
 
 	public OtterEntity(final EntityType<? extends Animal> entityType, final Level level) {
 		super(entityType, level);
 		this.moveControl = new SmoothSwimmingMoveControl<>(this, 85, 10, 0.35F, 0.65F, true);
 		this.lookControl = new SmoothSwimmingLookControl(this, 10);
 		this.setPathfindingMalus(PathType.WATER, 0.0F);
+		if (!level.isClientSide() && this.random.nextFloat() < 0.60F) {
+			this.setHasPebble(true);
+			this.setPebbleVariant(this.random.nextInt(PEBBLE_VARIANT_COUNT));
+		}
 	}
 
 	@Override
@@ -83,6 +121,39 @@ public class OtterEntity extends AbstractCritterEntity {
 		super.defineSynchedData(builder);
 		builder.define(DATA_FLOATING, false);
 		builder.define(DATA_EATING, false);
+		builder.define(DATA_BEGGING, false);
+		builder.define(DATA_HAS_PEBBLE, false);
+		builder.define(DATA_PEBBLE_VARIANT, 0);
+	}
+
+	@Override
+	protected void addAdditionalSaveData(final ValueOutput output) {
+		super.addAdditionalSaveData(output);
+		output.putBoolean("HasPebble", this.hasPebble());
+		output.putInt("PebbleVariant", this.getPebbleVariant());
+	}
+
+	@Override
+	protected void readAdditionalSaveData(final ValueInput input) {
+		super.readAdditionalSaveData(input);
+		this.setHasPebble(input.getBooleanOr("HasPebble", false));
+		this.setPebbleVariant(Mth.clamp(input.getIntOr("PebbleVariant", 0), 0, PEBBLE_VARIANT_COUNT - 1));
+	}
+
+	@Override
+	public @Nullable SpawnGroupData finalizeSpawn(
+		final ServerLevelAccessor level,
+		final DifficultyInstance difficulty,
+		final EntitySpawnReason spawnReason,
+		final @Nullable SpawnGroupData groupData
+	) {
+		if (level.getRandom().nextFloat() < 0.60F) {
+			this.setHasPebble(true);
+			this.setPebbleVariant(level.getRandom().nextInt(PEBBLE_VARIANT_COUNT));
+		} else {
+			this.setHasPebble(false);
+		}
+		return super.finalizeSpawn(level, difficulty, spawnReason, groupData);
 	}
 
 	public static AttributeSupplier.Builder createAttributes() {
@@ -99,15 +170,16 @@ public class OtterEntity extends AbstractCritterEntity {
 
 	@Override
 	protected void registerGoals() {
-		// Amphibious otter does NOT use FloatGoal so it can dive and swim freely underwater!
 		this.goalSelector.addGoal(1, new PanicGoal(this, 1.45D));
-		this.goalSelector.addGoal(2, new BreedGoal(this, 1.05D));
-		this.goalSelector.addGoal(3, new TemptGoal(this, 1.15D, this::isFood, false));
-		this.goalSelector.addGoal(4, new RandomSwimmingGoal(this, 1.0D, 30));
-		this.goalSelector.addGoal(5, new RandomStrollGoal(this, 1.0D, 45));
-		this.goalSelector.addGoal(6, new FollowParentGoal(this, 1.1D));
-		this.goalSelector.addGoal(7, new LookAtPlayerGoal(this, Player.class, 6.0F));
-		this.goalSelector.addGoal(8, new RandomLookAroundGoal(this));
+		this.goalSelector.addGoal(2, new OtterTradeStoneGoal(this));
+		this.goalSelector.addGoal(3, new OtterBegForStoneGoal(this));
+		this.goalSelector.addGoal(4, new BreedGoal(this, 1.05D));
+		this.goalSelector.addGoal(5, new TemptGoal(this, 1.15D, this::isFood, false));
+		this.goalSelector.addGoal(6, new RandomSwimmingGoal(this, 1.0D, 30));
+		this.goalSelector.addGoal(7, new RandomStrollGoal(this, 1.0D, 45));
+		this.goalSelector.addGoal(8, new FollowParentGoal(this, 1.1D));
+		this.goalSelector.addGoal(9, new LookAtPlayerGoal(this, Player.class, 6.0F));
+		this.goalSelector.addGoal(10, new RandomLookAroundGoal(this));
 	}
 
 	@Override
@@ -131,6 +203,77 @@ public class OtterEntity extends AbstractCritterEntity {
 		this.entityData.set(DATA_EATING, eating);
 	}
 
+	public boolean isBegging() {
+		return this.entityData.get(DATA_BEGGING);
+	}
+
+	public void setBegging(final boolean begging) {
+		this.entityData.set(DATA_BEGGING, begging);
+	}
+
+	public boolean hasPebble() {
+		return this.entityData.get(DATA_HAS_PEBBLE);
+	}
+
+	public void setHasPebble(final boolean hasPebble) {
+		this.entityData.set(DATA_HAS_PEBBLE, hasPebble);
+	}
+
+	public int getPebbleVariant() {
+		return Mth.clamp(this.entityData.get(DATA_PEBBLE_VARIANT), 0, PEBBLE_VARIANT_COUNT - 1);
+	}
+
+	public void setPebbleVariant(final int variant) {
+		this.entityData.set(DATA_PEBBLE_VARIANT, Mth.clamp(variant, 0, PEBBLE_VARIANT_COUNT - 1));
+	}
+
+	public ItemStack createPebbleStack() {
+		Item item = switch (this.getPebbleVariant()) {
+			case 1 -> ModItems.THICK_PEBBLE;
+			case 2 -> ModItems.FLAT_PEBBLE;
+			case 3 -> ModItems.ELONGATED_PEBBLE;
+			default -> ModItems.PEBBLE;
+		};
+		return new ItemStack(item);
+	}
+
+	/**
+	 * Matches any stone-like block (cobblestone, stone, smooth stone, diorite, andesite, granite,
+	 * deepslate, stone bricks, cobblestone bricks, etc.) — excluding our own decorative pebbles!
+	 */
+	public static boolean isTradeableStone(final ItemStack stack) {
+		if (stack.isEmpty() || !(stack.getItem() instanceof BlockItem blockItem)) {
+			return false;
+		}
+		Block block = blockItem.getBlock();
+		if (block == ModBlocks.PEBBLE
+			|| block == ModBlocks.THICK_PEBBLE
+			|| block == ModBlocks.FLAT_PEBBLE
+			|| block == ModBlocks.ELONGATED_PEBBLE) {
+			return false;
+		}
+		BlockState state = block.defaultBlockState();
+		return state.is(BlockTags.BASE_STONE_OVERWORLD)
+			|| state.is(BlockTags.BASE_STONE_NETHER)
+			|| state.is(BlockTags.STONE_BRICKS)
+			|| block == Blocks.COBBLESTONE
+			|| block == Blocks.MOSSY_COBBLESTONE
+			|| block == Blocks.SMOOTH_STONE
+			|| block == Blocks.COBBLED_DEEPSLATE
+			|| block == Blocks.POLISHED_DIORITE
+			|| block == Blocks.POLISHED_ANDESITE
+			|| block == Blocks.POLISHED_GRANITE
+			|| block == Blocks.POLISHED_DEEPSLATE
+			|| block == Blocks.BLACKSTONE
+			|| block == Blocks.BASALT
+			|| block == Blocks.SMOOTH_BASALT
+			|| block == Blocks.CALCITE
+			|| block == Blocks.DRIPSTONE_BLOCK
+			|| block == ModBlocks.COBBLESTONE_BRICKS
+			|| block == ModBlocks.MOSSY_COBBLESTONE_BRICKS
+			|| state.instrument() == NoteBlockInstrument.BASEDRUM;
+	}
+
 	@Override
 	public int getMaxAirSupply() {
 		return 4800;
@@ -143,7 +286,6 @@ public class OtterEntity extends AbstractCritterEntity {
 			this.move(MoverType.SELF, this.getDeltaMovement());
 			Vec3 motion = this.getDeltaMovement().scale(0.9D);
 			if (this.isFloating()) {
-				// Buoyant back-floating right at the surface
 				motion = new Vec3(motion.x * 0.7D, 0.02D, motion.z * 0.7D);
 			}
 			this.setDeltaMovement(motion);
@@ -156,7 +298,6 @@ public class OtterEntity extends AbstractCritterEntity {
 	public void tick() {
 		super.tick();
 		if (!this.level().isClientSide()) {
-			// Handle brief cute eating animation after being fed fish
 			if (this.eatTicks > 0) {
 				this.eatTicks--;
 				if (this.eatTicks == 0) {
@@ -166,7 +307,12 @@ public class OtterEntity extends AbstractCritterEntity {
 				}
 			}
 
-			// Playful back-floating on water surface
+			// While swimming in rivers, an otter without a pebble occasionally finds a fresh one
+			if (!this.hasPebble() && this.isInWater() && this.random.nextInt(2400) == 0) {
+				this.setHasPebble(true);
+				this.setPebbleVariant(this.random.nextInt(PEBBLE_VARIANT_COUNT));
+			}
+
 			boolean atWaterSurface = this.isInWater()
 				&& !this.isEyeInFluid(FluidTags.WATER)
 				&& !this.onGround();
@@ -193,6 +339,10 @@ public class OtterEntity extends AbstractCritterEntity {
 			this.prevEatAmount = this.eatAmount;
 			float targetEat = this.isEating() ? 1.0F : 0.0F;
 			this.eatAmount = Mth.clamp(this.eatAmount + Mth.clamp(targetEat - this.eatAmount, -0.22F, 0.22F), 0.0F, 1.0F);
+
+			this.prevBegAmount = this.begAmount;
+			float targetBeg = (this.isBegging() && !this.isInWater()) ? 1.0F : 0.0F;
+			this.begAmount = Mth.clamp(this.begAmount + Mth.clamp(targetBeg - this.begAmount, -0.18F, 0.18F), 0.0F, 1.0F);
 		}
 	}
 
@@ -202,6 +352,10 @@ public class OtterEntity extends AbstractCritterEntity {
 
 	public float getEatAmount(final float partialTicks) {
 		return Mth.lerp(partialTicks, this.prevEatAmount, this.eatAmount);
+	}
+
+	public float getBegAmount(final float partialTicks) {
+		return Mth.lerp(partialTicks, this.prevBegAmount, this.begAmount);
 	}
 
 	@Override
@@ -261,5 +415,207 @@ public class OtterEntity extends AbstractCritterEntity {
 			|| below.is(Blocks.CLAY)
 			|| below.is(Blocks.MUD)
 			|| level.getFluidState(pos).is(FluidTags.WATER);
+	}
+
+	/**
+	 * Stands up on hind legs and waves front paws like a begging cat when a player holds any stone block nearby!
+	 */
+	private static final class OtterBegForStoneGoal extends Goal {
+		private static final double BEG_RANGE = 7.5D;
+		private final OtterEntity otter;
+		private @Nullable Player player;
+
+		private OtterBegForStoneGoal(final OtterEntity otter) {
+			this.otter = otter;
+			this.setFlags(EnumSet.of(Flag.MOVE, Flag.LOOK));
+		}
+
+		@Override
+		public boolean canUse() {
+			if (this.otter.isInWater() || this.otter.hurtTime > 0 || this.otter.isEating()) {
+				return false;
+			}
+			this.player = this.findStoneHoldingPlayer();
+			return this.player != null;
+		}
+
+		@Override
+		public boolean canContinueToUse() {
+			return this.player != null
+				&& this.player.isAlive()
+				&& !this.otter.isInWater()
+				&& this.otter.hurtTime <= 0
+				&& this.otter.distanceToSqr(this.player) <= (BEG_RANGE + 1.5D) * (BEG_RANGE + 1.5D)
+				&& isPlayerHoldingStone(this.player);
+		}
+
+		@Override
+		public void start() {
+			this.otter.getNavigation().stop();
+			this.otter.setBegging(true);
+		}
+
+		@Override
+		public void tick() {
+			if (this.player == null) {
+				return;
+			}
+			this.otter.getNavigation().stop();
+			this.otter.getLookControl().setLookAt(this.player, 35.0F, 35.0F);
+			double dx = this.player.getX() - this.otter.getX();
+			double dz = this.player.getZ() - this.otter.getZ();
+			float desiredYaw = (float) (Mth.atan2(dz, dx) * Mth.RAD_TO_DEG) - 90.0F;
+			float nextYaw = Mth.approachDegrees(this.otter.getYRot(), desiredYaw, 18.0F);
+			this.otter.setYRot(nextYaw);
+			this.otter.yBodyRot = nextYaw;
+			this.otter.yHeadRot = nextYaw;
+		}
+
+		@Override
+		public void stop() {
+			this.otter.setBegging(false);
+			this.player = null;
+		}
+
+		private @Nullable Player findStoneHoldingPlayer() {
+			List<Player> players = this.otter.level().getEntitiesOfClass(
+				Player.class,
+				this.otter.getBoundingBox().inflate(BEG_RANGE, 4.0D, BEG_RANGE),
+				p -> p.isAlive() && !p.isSpectator() && isPlayerHoldingStone(p) && this.otter.hasLineOfSight(p)
+			);
+			return players.stream()
+				.min(Comparator.comparingDouble(this.otter::distanceToSqr))
+				.orElse(null);
+		}
+
+		private static boolean isPlayerHoldingStone(final Player player) {
+			return isTradeableStone(player.getMainHandItem()) || isTradeableStone(player.getOffhandItem());
+		}
+	}
+
+	/**
+	 * Picks up a dropped stone block near the otter and tosses the otter's own pebble back to the player!
+	 */
+	private static final class OtterTradeStoneGoal extends Goal {
+		private static final double SEARCH_RANGE = 6.5D;
+		private final OtterEntity otter;
+		private @Nullable ItemEntity targetStone;
+		private int ticks;
+
+		private OtterTradeStoneGoal(final OtterEntity otter) {
+			this.otter = otter;
+			this.setFlags(EnumSet.of(Flag.MOVE, Flag.LOOK));
+		}
+
+		@Override
+		public boolean canUse() {
+			if (this.otter.hurtTime > 0 || !this.otter.hasPebble()) {
+				return false;
+			}
+			this.targetStone = this.findNearbyDroppedStone();
+			return this.targetStone != null;
+		}
+
+		@Override
+		public boolean canContinueToUse() {
+			return this.targetStone != null
+				&& this.targetStone.isAlive()
+				&& !this.targetStone.getItem().isEmpty()
+				&& this.otter.hasPebble()
+				&& this.ticks < 120
+				&& this.otter.distanceToSqr(this.targetStone) <= (SEARCH_RANGE + 2.0D) * (SEARCH_RANGE + 2.0D);
+		}
+
+		@Override
+		public void start() {
+			this.ticks = 0;
+			this.otter.setBegging(false);
+		}
+
+		@Override
+		public void tick() {
+			if (this.targetStone == null || !this.targetStone.isAlive()) {
+				return;
+			}
+			this.ticks++;
+			this.otter.getLookControl().setLookAt(this.targetStone, 35.0F, 35.0F);
+			double distSq = this.otter.distanceToSqr(this.targetStone);
+			if (distSq <= 1.55D * 1.55D) {
+				this.completeTrade(this.targetStone);
+				this.targetStone = null;
+				return;
+			}
+			this.otter.getNavigation().moveTo(this.targetStone, 1.15D);
+		}
+
+		@Override
+		public void stop() {
+			this.otter.getNavigation().stop();
+			this.targetStone = null;
+			this.ticks = 0;
+		}
+
+		private void completeTrade(final ItemEntity stoneEntity) {
+			ItemStack stack = stoneEntity.getItem();
+			if (stack.getCount() <= 1) {
+				stoneEntity.discard();
+			} else {
+				stack.shrink(1);
+				stoneEntity.setItem(stack);
+			}
+
+			// Toss the otter's prized pebble toward the nearest player!
+			ItemStack pebbleStack = this.otter.createPebbleStack();
+			this.otter.setHasPebble(false);
+
+			Level level = this.otter.level();
+			ItemEntity droppedPebble = new ItemEntity(
+				level,
+				this.otter.getX(),
+				this.otter.getY() + 0.35D,
+				this.otter.getZ(),
+				pebbleStack
+			);
+			Player nearestPlayer = level.getNearestPlayer(this.otter, 10.0D);
+			if (nearestPlayer != null) {
+				Vec3 toPlayer = nearestPlayer.position().add(0.0D, 0.5D, 0.0D).subtract(this.otter.position());
+				double hLen = Math.max(0.001D, Math.hypot(toPlayer.x, toPlayer.z));
+				double speed = Mth.clamp(hLen * 0.075D, 0.16D, 0.36D);
+				droppedPebble.setDeltaMovement((toPlayer.x / hLen) * speed, 0.24D, (toPlayer.z / hLen) * speed);
+			} else {
+				Vec3 look = this.otter.getLookAngle();
+				droppedPebble.setDeltaMovement(look.x * 0.22D, 0.24D, look.z * 0.22D);
+			}
+			droppedPebble.setPickUpDelay(10);
+			level.addFreshEntity(droppedPebble);
+
+			this.otter.eatTicks = 20;
+			this.otter.setEating(true);
+			this.otter.playSound(ModSounds.OTTER_AMBIENT, 1.0F, 1.15F);
+			if (level instanceof ServerLevel serverLevel) {
+				serverLevel.sendParticles(
+					ParticleTypes.HEART,
+					this.otter.getX(),
+					this.otter.getY() + 0.65D,
+					this.otter.getZ(),
+					5,
+					0.25D,
+					0.20D,
+					0.25D,
+					0.02D
+				);
+			}
+		}
+
+		private @Nullable ItemEntity findNearbyDroppedStone() {
+			List<ItemEntity> items = this.otter.level().getEntitiesOfClass(
+				ItemEntity.class,
+				this.otter.getBoundingBox().inflate(SEARCH_RANGE, 3.0D, SEARCH_RANGE),
+				item -> item.isAlive() && !item.getItem().isEmpty() && isTradeableStone(item.getItem())
+			);
+			return items.stream()
+				.min(Comparator.comparingDouble(this.otter::distanceToSqr))
+				.orElse(null);
+		}
 	}
 }

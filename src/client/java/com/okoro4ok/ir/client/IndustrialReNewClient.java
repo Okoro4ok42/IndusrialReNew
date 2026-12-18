@@ -78,6 +78,13 @@ public class IndustrialReNewClient implements ClientModInitializer {
 		ModelLayerRegistry.registerModelLayer(RolyPolyModel.LAYER_LOCATION, RolyPolyModel::createBodyLayer);
 		EntityRenderers.register(ModEntities.RUBBER_BOAT, context -> new BoatRenderer(context, RUBBER_BOAT_LAYER));
 		EntityRenderers.register(ModEntities.RUBBER_CHEST_BOAT, context -> new BoatRenderer(context, RUBBER_CHEST_BOAT_LAYER));
+		Identifier geckoTex = IndustrialReNew.id("textures/entity/gecko/gecko.png");
+		Identifier babyGeckoTex = IndustrialReNew.id("textures/entity/gecko/baby_gecko.png");
+		Identifier toucanTex = IndustrialReNew.id("textures/entity/toucan/toucan.png");
+		Identifier babyToucanTex = IndustrialReNew.id("textures/entity/toucan/baby_toucan.png");
+		Identifier otterTex = IndustrialReNew.id("textures/entity/otter/otter.png");
+		Identifier babyOtterTex = IndustrialReNew.id("textures/entity/otter/baby_otter.png");
+
 		EntityRenderers.register(
 			ModEntities.GECKO,
 			context -> new CritterRenderer<>(
@@ -86,7 +93,7 @@ public class IndustrialReNewClient implements ClientModInitializer {
 				GeckoModel::new,
 				0.40F,
 				0.56F,
-				IndustrialReNew.id("textures/entity/gecko/gecko.png")
+				state -> state.isBaby ? babyGeckoTex : geckoTex
 			)
 		);
 		EntityRenderers.register(
@@ -97,7 +104,7 @@ public class IndustrialReNewClient implements ClientModInitializer {
 				ToucanModel::new,
 				0.40F,
 				0.52F,
-				IndustrialReNew.id("textures/entity/toucan/toucan.png")
+				state -> state.isBaby ? babyToucanTex : toucanTex
 			)
 		);
 		EntityRenderers.register(
@@ -108,7 +115,7 @@ public class IndustrialReNewClient implements ClientModInitializer {
 				OtterModel::new,
 				0.45F,
 				0.95F,
-				IndustrialReNew.id("textures/entity/otter/otter.png")
+				state -> state.isBaby ? babyOtterTex : otterTex
 			)
 		);
 		EntityRenderers.register(

@@ -3,6 +3,7 @@ package com.okoro4ok.ir.world.entity;
 import com.okoro4ok.ir.registry.ModBlocks;
 import com.okoro4ok.ir.registry.ModEntities;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -17,6 +18,7 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.AgeableMob;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.SpawnGroupData;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -52,6 +54,7 @@ public class RolyPolyEntity extends AbstractClimbingCritterEntity {
 	);
 
 	private int curlTicks;
+	private int predatorImmunityTicks;
 	private float prevCurlAmount;
 	private float curlAmount;
 
@@ -128,7 +131,7 @@ public class RolyPolyEntity extends AbstractClimbingCritterEntity {
 
 	@Override
 	protected int getSurfacePriority(final BlockState state, final BlockPos pos) {
-		if (state.getCollisionShape(this.level(), pos).isEmpty()) {
+		if (!state.isCollisionShapeFullBlock(this.level(), pos)) {
 			return 0;
 		}
 		if (state.is(BlockTags.LOGS)
@@ -139,6 +142,78 @@ public class RolyPolyEntity extends AbstractClimbingCritterEntity {
 			return 3;
 		}
 		return 2;
+	}
+
+	/**
+	 * True when this roly-poly can currently be targeted by geckos or jumping spiders.
+	 */
+	public boolean isAvailablePrey() {
+		return this.isAlive() && !this.isCurled() && this.predatorImmunityTicks <= 0;
+	}
+
+	/**
+	 * Resolves a predator attack (gecko or jumping spider):
+	 * - 30% chance: the predator catches and eats the roly-poly (returns true).
+	 * - 70% chance: the roly-poly survives, bounces away from the predator, and curls into a protective ball (returns false).
+	 */
+	public boolean tryPredatorAttack(final LivingEntity predator) {
+		if (!this.isAlive()) {
+			return false;
+		}
+		if (this.random.nextFloat() < 0.30F) {
+			if (this.level() instanceof ServerLevel serverLevel) {
+				serverLevel.sendParticles(
+					ParticleTypes.POOF,
+					this.getX(),
+					this.getY() + 0.18D,
+					this.getZ(),
+					5,
+					0.12D,
+					0.08D,
+					0.12D,
+					0.02D
+				);
+			}
+			this.discard();
+			return true;
+		}
+
+		// 70% defensive escape: bounce away from predator and curl into a protective ball!
+		Vec3 away = this.position().subtract(predator.position());
+		double horizLen = Math.hypot(away.x, away.z);
+		double dx;
+		double dz;
+		if (horizLen > 1.0E-4D) {
+			dx = away.x / horizLen;
+			dz = away.z / horizLen;
+		} else {
+			double angle = this.random.nextDouble() * Math.PI * 2.0D;
+			dx = Math.cos(angle);
+			dz = Math.sin(angle);
+		}
+		this.setClimbFace(null);
+		this.setNoGravity(false);
+		this.setDeltaMovement(dx * 0.44D, 0.28D, dz * 0.44D);
+		this.setOnGround(false);
+		this.curlTicks = 100;
+		this.predatorImmunityTicks = 140;
+		this.setCurled(true);
+		this.getNavigation().stop();
+		this.playSound(SoundEvents.ARMADILLO_ROLL, 0.85F, 1.25F + this.random.nextFloat() * 0.15F);
+		if (this.level() instanceof ServerLevel serverLevel) {
+			serverLevel.sendParticles(
+				ParticleTypes.CRIT,
+				this.getX(),
+				this.getY() + 0.20D,
+				this.getZ(),
+				6,
+				0.15D,
+				0.10D,
+				0.15D,
+				0.04D
+			);
+		}
+		return false;
 	}
 
 	@Override
@@ -167,10 +242,17 @@ public class RolyPolyEntity extends AbstractClimbingCritterEntity {
 	public void tick() {
 		super.tick();
 		if (!this.level().isClientSide()) {
+			if (this.predatorImmunityTicks > 0) {
+				this.predatorImmunityTicks--;
+			}
 			if (this.curlTicks > 0) {
 				this.curlTicks--;
 				this.getNavigation().stop();
-				this.setDeltaMovement(0.0D, this.getDeltaMovement().y, 0.0D);
+				// Keep horizontal bounce velocity while mid-air, damp cleanly once landed
+				if (this.onGround()) {
+					Vec3 cur = this.getDeltaMovement();
+					this.setDeltaMovement(cur.x * 0.5D, cur.y, cur.z * 0.5D);
+				}
 				if (this.curlTicks == 0) {
 					this.setCurled(false);
 				}

@@ -3,6 +3,7 @@ package com.okoro4ok.ir.registry;
 import com.okoro4ok.ir.IndustrialReNew;
 import com.okoro4ok.ir.world.level.block.BreakerBlock;
 import com.okoro4ok.ir.world.level.block.CrucibleBlock;
+import com.okoro4ok.ir.world.level.block.HollowLogBlock;
 import com.okoro4ok.ir.world.level.block.PebbleBlock;
 import com.okoro4ok.ir.world.level.block.PipeBlock;
 import com.okoro4ok.ir.world.level.block.PlacerBlock;
@@ -401,16 +402,34 @@ public final class ModBlocks {
 
 	public static final Block PEBBLE = register(
 		"pebble",
-		PebbleBlock::new,
-		BlockBehaviour.Properties.of()
-			.mapColor(MapColor.STONE)
-			.instrument(NoteBlockInstrument.BASEDRUM)
-			.strength(0.2F, 5.0F)
-			.sound(SoundType.STONE)
-			.noCollision()
-			.noOcclusion()
-			.pushReaction(PushReaction.POPPED)
+		props -> new PebbleBlock(props, PebbleBlock.SHAPE_SMALL, PebbleBlock.SHAPE_SMALL),
+		pebbleProperties()
 	);
+
+	public static final Block THICK_PEBBLE = register(
+		"thick_pebble",
+		props -> new PebbleBlock(props, PebbleBlock.SHAPE_THICK, PebbleBlock.SHAPE_THICK),
+		pebbleProperties()
+	);
+
+	public static final Block FLAT_PEBBLE = register(
+		"flat_pebble",
+		props -> new PebbleBlock(props, PebbleBlock.SHAPE_FLAT_NS, PebbleBlock.SHAPE_FLAT_NS),
+		pebbleProperties()
+	);
+
+	public static final Block ELONGATED_PEBBLE = register(
+		"elongated_pebble",
+		props -> new PebbleBlock(props, PebbleBlock.SHAPE_ELONGATED_NS, PebbleBlock.SHAPE_ELONGATED_EW),
+		pebbleProperties()
+	);
+
+	public static final Block HOLLOW_OAK_LOG = registerHollowLog("hollow_oak_log", MapColor.PODZOL);
+	public static final Block HOLLOW_BIRCH_LOG = registerHollowLog("hollow_birch_log", MapColor.QUARTZ);
+	public static final Block HOLLOW_SPRUCE_LOG = registerHollowLog("hollow_spruce_log", MapColor.COLOR_BROWN);
+	public static final Block HOLLOW_JUNGLE_LOG = registerHollowLog("hollow_jungle_log", MapColor.DIRT);
+	public static final Block HOLLOW_ACACIA_LOG = registerHollowLog("hollow_acacia_log", MapColor.STONE);
+	public static final Block HOLLOW_DARK_OAK_LOG = registerHollowLog("hollow_dark_oak_log", MapColor.COLOR_BROWN);
 
 	public static final Block COBBLESTONE_BRICKS = register(
 		"cobblestone_bricks",
@@ -447,6 +466,31 @@ public final class ModBlocks {
 	);
 
 	private ModBlocks() {
+	}
+
+	private static BlockBehaviour.Properties pebbleProperties() {
+		return BlockBehaviour.Properties.of()
+			.mapColor(MapColor.STONE)
+			.instrument(NoteBlockInstrument.BASEDRUM)
+			.strength(0.2F, 5.0F)
+			.sound(SoundType.STONE)
+			.noCollision()
+			.noOcclusion()
+			.pushReaction(PushReaction.POPPED);
+	}
+
+	private static Block registerHollowLog(final String name, final MapColor mapColor) {
+		return register(
+			name,
+			HollowLogBlock::new,
+			BlockBehaviour.Properties.of()
+				.mapColor(mapColor)
+				.instrument(NoteBlockInstrument.BASS)
+				.strength(2.0F)
+				.sound(SoundType.WOOD)
+				.noOcclusion()
+				.ignitedByLava()
+		);
 	}
 
 	private static Block registerLeafCarpet(final String name, final MapColor mapColor, final @Nullable Supplier<Block> nextAgingBlock) {
@@ -533,6 +577,12 @@ public final class ModBlocks {
 		registry.add(RUBBER_FENCE_GATE, 5, 20);
 		registry.add(RUBBER_LEAVES, 30, 60);
 		registry.add(RUBBER_LEAF_CARPET, 30, 60);
+		registry.add(HOLLOW_OAK_LOG, 5, 5);
+		registry.add(HOLLOW_BIRCH_LOG, 5, 5);
+		registry.add(HOLLOW_SPRUCE_LOG, 5, 5);
+		registry.add(HOLLOW_JUNGLE_LOG, 5, 5);
+		registry.add(HOLLOW_ACACIA_LOG, 5, 5);
+		registry.add(HOLLOW_DARK_OAK_LOG, 5, 5);
 	}
 
 	private static void registerStripping() {

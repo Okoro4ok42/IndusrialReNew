@@ -24,16 +24,30 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 /**
- * Small ground pebble block ported from Pebbleodium: waterloggable, horizontally rotated,
- * requires a sturdy top face beneath, and craftable into cobblestone.
+ * Decorative ground pebble block supporting 4 distinct shapes (small, thick, flat, elongated),
+ * waterlogging, 4 horizontal rotations, and sturdy-top support.
  */
 public class PebbleBlock extends Block implements SimpleWaterloggedBlock {
 	public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
 	public static final BooleanProperty WATERLOGGED = BlockStateProperties.WATERLOGGED;
-	private static final VoxelShape SHAPE = Block.box(6.0, 0.0, 6.0, 10.0, 1.0, 10.0);
+
+	public static final VoxelShape SHAPE_SMALL = Block.box(6.0, 0.0, 6.0, 10.0, 1.0, 10.0);
+	public static final VoxelShape SHAPE_THICK = Block.box(5.0, 0.0, 5.0, 11.0, 3.0, 11.0);
+	public static final VoxelShape SHAPE_FLAT_NS = Block.box(4.0, 0.0, 4.0, 12.0, 1.0, 12.0);
+	public static final VoxelShape SHAPE_ELONGATED_NS = Block.box(6.0, 0.0, 3.0, 10.0, 2.0, 13.0);
+	public static final VoxelShape SHAPE_ELONGATED_EW = Block.box(3.0, 0.0, 6.0, 13.0, 2.0, 10.0);
+
+	private final VoxelShape shapeNS;
+	private final VoxelShape shapeEW;
 
 	public PebbleBlock(final BlockBehaviour.Properties properties) {
+		this(properties, SHAPE_SMALL, SHAPE_SMALL);
+	}
+
+	public PebbleBlock(final BlockBehaviour.Properties properties, final VoxelShape shapeNS, final VoxelShape shapeEW) {
 		super(properties);
+		this.shapeNS = shapeNS;
+		this.shapeEW = shapeEW;
 		this.registerDefaultState(
 			this.stateDefinition.any()
 				.setValue(FACING, Direction.NORTH)
@@ -77,7 +91,8 @@ public class PebbleBlock extends Block implements SimpleWaterloggedBlock {
 
 	@Override
 	protected VoxelShape getShape(final BlockState state, final BlockGetter level, final BlockPos pos, final CollisionContext context) {
-		return SHAPE;
+		Direction facing = state.getValue(FACING);
+		return (facing == Direction.EAST || facing == Direction.WEST) ? this.shapeEW : this.shapeNS;
 	}
 
 	@Override

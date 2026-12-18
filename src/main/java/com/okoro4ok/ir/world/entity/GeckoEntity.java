@@ -18,6 +18,7 @@ import net.minecraft.world.entity.AgeableMob;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.Goal;
@@ -292,9 +293,8 @@ public class GeckoEntity extends AbstractClimbingCritterEntity {
 	}
 
 	/**
-	 * Fox-like pounce hunting goal: spots a small slime, sneaks low to the ground,
-	 * pauses while wiggling its rear, lunges forward in an arc with an open mouth (tongue visible),
-	 * grabs the slime mid-pounce, lands, chews, and enters a short cooldown.
+	 * Fox-like pounce hunting goal: hunts small slimes (ALWAYS highest priority) and roly-polys
+	 * (30% eaten, 70% roly-poly bounces away and curls into a ball).
 	 */
 	private static final class GeckoPounceHuntGoal extends Goal {
 		private static final double DETECT_RANGE = 7.5D;
@@ -306,7 +306,8 @@ public class GeckoEntity extends AbstractClimbingCritterEntity {
 		private static final int HUNT_COOLDOWN_TICKS = 100;
 
 		private final GeckoEntity gecko;
-		private @Nullable Slime targetSlime;
+		private @Nullable LivingEntity targetPrey;
+		private boolean caughtSlime;
 		private int phaseTick;
 		private int cooldown;
 		private boolean caughtPrey;
@@ -326,8 +327,8 @@ public class GeckoEntity extends AbstractClimbingCritterEntity {
 			if (this.gecko.isBaby() || this.gecko.isClimbing() || this.gecko.isInWater() || this.gecko.isBadWeather()) {
 				return false;
 			}
-			this.targetSlime = this.findNearbySmallSlime();
-			return this.targetSlime != null;
+			this.targetPrey = this.findBestPrey();
+			return this.targetPrey != null;
 		}
 
 		@Override
@@ -342,17 +343,16 @@ public class GeckoEntity extends AbstractClimbingCritterEntity {
 			if (phase == PHASE_POUNCE) {
 				return this.phaseTick < MAX_POUNCE_TICKS;
 			}
-			return this.targetSlime != null
-				&& this.targetSlime.isAlive()
-				&& this.targetSlime.isTiny()
-				&& this.gecko.distanceToSqr(this.targetSlime) <= (DETECT_RANGE + 2.5D) * (DETECT_RANGE + 2.5D);
+			return this.isValidPrey(this.targetPrey)
+				&& this.gecko.distanceToSqr(this.targetPrey) <= (DETECT_RANGE + 2.5D) * (DETECT_RANGE + 2.5D);
 		}
 
 		@Override
 		public void start() {
 			this.phaseTick = 0;
 			this.caughtPrey = false;
-			if (this.targetSlime != null && this.gecko.distanceTo(this.targetSlime) <= POUNCE_TRIGGER_DIST) {
+			this.caughtSlime = false;
+			if (this.targetPrey != null && this.gecko.distanceTo(this.targetPrey) <= POUNCE_TRIGGER_DIST) {
 				this.gecko.getNavigation().stop();
 				this.gecko.entityData.set(DATA_HUNT_PHASE, PHASE_CROUCH_WIGGLE);
 				this.gecko.playSound(SoundEvents.FOX_SNIFF, 0.45F, 1.55F);
@@ -366,56 +366,58 @@ public class GeckoEntity extends AbstractClimbingCritterEntity {
 			byte phase = this.gecko.getHuntPhase();
 			this.phaseTick++;
 
-			if (this.targetSlime != null && this.targetSlime.isAlive() && phase != PHASE_CHEW) {
-				this.faceTarget(this.targetSlime);
+			// Always prioritize small slimes over roly-polys if a slime appears nearby while stalking!
+			if ((phase == PHASE_STALK || phase == PHASE_CROUCH_WIGGLE)
+				&& !(this.targetPrey instanceof Slime)
+				&& this.phaseTick % 8 == 0) {
+				Slime closerSlime = this.findNearbySmallSlime();
+				if (closerSlime != null) {
+					this.targetPrey = closerSlime;
+				}
+			}
+
+			if (this.targetPrey != null && this.targetPrey.isAlive() && phase != PHASE_CHEW) {
+				this.faceTarget(this.targetPrey);
 			}
 
 			switch (phase) {
 				case PHASE_STALK -> {
-					if (this.targetSlime == null || !this.targetSlime.isAlive() || this.phaseTick > MAX_STALK_TICKS) {
+					if (!this.isValidPrey(this.targetPrey) || this.phaseTick > MAX_STALK_TICKS) {
 						this.finishHunt();
 						return;
 					}
-					double dist = this.gecko.distanceTo(this.targetSlime);
+					double dist = this.gecko.distanceTo(this.targetPrey);
 					if (dist <= POUNCE_TRIGGER_DIST) {
 						this.gecko.getNavigation().stop();
 						this.phaseTick = 0;
 						this.gecko.entityData.set(DATA_HUNT_PHASE, PHASE_CROUCH_WIGGLE);
 						this.gecko.playSound(SoundEvents.FOX_SNIFF, 0.45F, 1.55F);
 					} else {
-						this.gecko.getNavigation().moveTo(this.targetSlime, 0.78D);
+						this.gecko.getNavigation().moveTo(this.targetPrey, 0.78D);
 					}
 				}
 				case PHASE_CROUCH_WIGGLE -> {
 					this.gecko.getNavigation().stop();
-					if (this.targetSlime == null || !this.targetSlime.isAlive()) {
+					if (!this.isValidPrey(this.targetPrey)) {
 						this.finishHunt();
 						return;
 					}
 					if (this.phaseTick >= CROUCH_WIGGLE_TICKS) {
-						this.launchPounce(this.targetSlime);
+						this.launchPounce(this.targetPrey);
 						this.phaseTick = 0;
 						this.gecko.entityData.set(DATA_HUNT_PHASE, PHASE_POUNCE);
 					}
 				}
 				case PHASE_POUNCE -> {
-					// Grab the slime mid-pounce if within biting reach
-					if (!this.caughtPrey && this.targetSlime != null && this.targetSlime.isAlive() && this.gecko.distanceTo(this.targetSlime) <= 1.35D) {
-						this.caughtPrey = true;
-						this.targetSlime.discard();
-						this.targetSlime = null;
-						this.spawnSlimeParticles();
-						this.gecko.playSound(SoundEvents.FROG_EAT, 0.75F, 1.45F);
+					// Attempt to catch prey mid-pounce if within biting reach
+					if (!this.caughtPrey && this.targetPrey != null && this.targetPrey.isAlive() && this.gecko.distanceTo(this.targetPrey) <= 1.35D) {
+						this.resolvePounceBite();
 					}
 
-					// Transition to chew upon landing (or if caught and landed)
+					// Transition to chew upon landing (or end hunt if prey escaped)
 					if (this.phaseTick >= 4 && this.gecko.onGround()) {
-						if (!this.caughtPrey && this.targetSlime != null && this.targetSlime.isAlive() && this.gecko.distanceTo(this.targetSlime) <= 1.55D) {
-							this.caughtPrey = true;
-							this.targetSlime.discard();
-							this.targetSlime = null;
-							this.spawnSlimeParticles();
-							this.gecko.playSound(SoundEvents.FROG_EAT, 0.75F, 1.45F);
+						if (!this.caughtPrey && this.targetPrey != null && this.targetPrey.isAlive() && this.gecko.distanceTo(this.targetPrey) <= 1.55D) {
+							this.resolvePounceBite();
 						}
 						if (this.caughtPrey) {
 							this.gecko.getNavigation().stop();
@@ -436,7 +438,9 @@ public class GeckoEntity extends AbstractClimbingCritterEntity {
 				case PHASE_CHEW -> {
 					this.gecko.getNavigation().stop();
 					if (this.phaseTick == 5 || this.phaseTick == 11) {
-						this.spawnSlimeParticles();
+						if (this.caughtSlime) {
+							this.spawnSlimeParticles();
+						}
 						this.gecko.playSound(SoundEvents.FOX_BITE, 0.35F, 1.65F);
 					}
 					if (this.phaseTick >= CHEW_TICKS) {
@@ -447,7 +451,30 @@ public class GeckoEntity extends AbstractClimbingCritterEntity {
 			}
 		}
 
-		private void launchPounce(final Slime target) {
+		private void resolvePounceBite() {
+			if (this.targetPrey instanceof Slime slime) {
+				this.caughtPrey = true;
+				this.caughtSlime = true;
+				slime.discard();
+				this.targetPrey = null;
+				this.spawnSlimeParticles();
+				this.gecko.playSound(SoundEvents.FROG_EAT, 0.75F, 1.45F);
+			} else if (this.targetPrey instanceof RolyPolyEntity rolyPoly) {
+				boolean eaten = rolyPoly.tryPredatorAttack(this.gecko);
+				this.targetPrey = null;
+				if (eaten) {
+					this.caughtPrey = true;
+					this.caughtSlime = false;
+					this.gecko.playSound(SoundEvents.FROG_EAT, 0.75F, 1.45F);
+				} else {
+					// 70% escape: roly-poly bounced away and curled into a ball!
+					this.caughtPrey = false;
+					this.finishHunt();
+				}
+			}
+		}
+
+		private void launchPounce(final LivingEntity target) {
 			Vec3 toTarget = target.position().subtract(this.gecko.position());
 			Vec3 horiz = new Vec3(toTarget.x, 0.0D, toTarget.z);
 			double dist = horiz.length();
@@ -482,14 +509,37 @@ public class GeckoEntity extends AbstractClimbingCritterEntity {
 
 		private void finishHunt() {
 			this.gecko.entityData.set(DATA_HUNT_PHASE, PHASE_NONE);
-			this.targetSlime = null;
+			this.targetPrey = null;
 			this.caughtPrey = false;
+			this.caughtSlime = false;
 			this.cooldown = HUNT_COOLDOWN_TICKS;
 		}
 
 		@Override
 		public void stop() {
 			this.finishHunt();
+		}
+
+		private boolean isValidPrey(final @Nullable LivingEntity entity) {
+			if (entity == null || !entity.isAlive()) {
+				return false;
+			}
+			if (entity instanceof Slime slime) {
+				return slime.isTiny();
+			}
+			if (entity instanceof RolyPolyEntity rolyPoly) {
+				return rolyPoly.isAvailablePrey();
+			}
+			return false;
+		}
+
+		private @Nullable LivingEntity findBestPrey() {
+			// STRICT PRIORITY: always hunt a small slime first if one is nearby!
+			Slime slime = this.findNearbySmallSlime();
+			if (slime != null) {
+				return slime;
+			}
+			return this.findNearbyRolyPoly();
 		}
 
 		private @Nullable Slime findNearbySmallSlime() {
@@ -499,6 +549,17 @@ public class GeckoEntity extends AbstractClimbingCritterEntity {
 				slime -> slime.isAlive() && slime.isTiny() && this.gecko.hasLineOfSight(slime)
 			);
 			return slimes.stream()
+				.min(Comparator.comparingDouble(this.gecko::distanceToSqr))
+				.orElse(null);
+		}
+
+		private @Nullable RolyPolyEntity findNearbyRolyPoly() {
+			List<RolyPolyEntity> rolyPolys = this.gecko.level().getEntitiesOfClass(
+				RolyPolyEntity.class,
+				this.gecko.getBoundingBox().inflate(DETECT_RANGE, 3.0D, DETECT_RANGE),
+				rolyPoly -> rolyPoly.isAvailablePrey() && this.gecko.hasLineOfSight(rolyPoly)
+			);
+			return rolyPolys.stream()
 				.min(Comparator.comparingDouble(this.gecko::distanceToSqr))
 				.orElse(null);
 		}

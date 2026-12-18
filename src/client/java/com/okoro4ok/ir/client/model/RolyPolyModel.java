@@ -93,6 +93,19 @@ public class RolyPolyModel extends EntityModel<CritterRenderState> {
 			this.leftAntennae.visible = true;
 			this.rightAntennae.visible = true;
 		}
+
+		// Classic Minecraft baby proportions: chubby rounded baby pillbug with big antennae!
+		if (state.isBaby) {
+			this.body.xScale *= 1.15F;
+			this.body.yScale *= 1.18F;
+			this.body.zScale *= 0.84F;
+			this.leftAntennae.xScale = 1.45F;
+			this.leftAntennae.yScale = 1.45F;
+			this.leftAntennae.zScale = 1.45F;
+			this.rightAntennae.xScale = 1.45F;
+			this.rightAntennae.yScale = 1.45F;
+			this.rightAntennae.zScale = 1.45F;
+		}
 	}
 
 	public static LayerDefinition createBodyLayer() {
