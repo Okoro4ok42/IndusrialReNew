@@ -95,9 +95,10 @@ public class ToucanModel extends EntityModel<CritterRenderState> {
 		bodyCubes.texOffs(0, 0).addBox(-3.00F, -3.10F, -3.00F, 6.00F, 6.00F, 6.00F, CubeDeformation.NONE);
 		PartDefinition body = root.addOrReplaceChild("body", bodyCubes, PartPose.offsetAndRotation(0.00F, -6.55F, 0.60F, 0.3142F, 0.00F, 0.00F));
 
-		// Compact feathered tail
+		// Feathered tail: 3D covert base + 3 separated stepped tail feather tips matching wings
 		CubeListBuilder tailCubes = CubeListBuilder.create();
-		tailCubes.texOffs(38, 16).addBox(-2.00F, -0.50F, 0.00F, 4.00F, 1.00F, 5.00F, CubeDeformation.NONE);
+		tailCubes.texOffs(38, 16).addBox(-2.00F, -0.50F, 0.00F, 4.00F, 1.00F, 3.00F, new CubeDeformation(0.00F, -0.05F, 0.00F));
+		tailCubes.texOffs(30, 59).addBox(-2.50F, 0.00F, 2.85F, 5.00F, 0.00F, 4.00F, CubeDeformation.NONE);
 		body.addOrReplaceChild("tail", tailCubes, PartPose.offsetAndRotation(0.00F, 2.15F, 2.80F, -0.3142F, 0.00F, 0.00F));
 
 		CubeDeformation wingSlabDeform = new CubeDeformation(-0.05F, 0.00F, 0.00F);

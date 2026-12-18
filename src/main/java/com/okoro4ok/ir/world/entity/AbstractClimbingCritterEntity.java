@@ -415,6 +415,7 @@ public abstract class AbstractClimbingCritterEntity extends AbstractCritterEntit
 		if (this.isInWater() || this.isPassenger() || this.isActivelyHunting() || this.hurtTime > 0) {
 			this.passiveClimbTicks = 0;
 			this.setPerchedOnTrunk(false);
+			this.setNoGravity(false);
 			this.setClimbFace(null);
 			return;
 		}
@@ -431,7 +432,7 @@ public abstract class AbstractClimbingCritterEntity extends AbstractCritterEntit
 				return;
 			}
 			if (this.perchedOnTrunk) {
-				if (current != null && this.hasAdjacentClimbableSurface(current)) {
+				if (current != null && !this.onGround() && this.hasAdjacentClimbableSurface(current)) {
 					this.resetFallDistance();
 					return;
 				}
@@ -443,8 +444,9 @@ public abstract class AbstractClimbingCritterEntity extends AbstractCritterEntit
 			return;
 		}
 
-		// No active climb goal: never remain upside-down, perched, or descending mid-air
+		// No active climb goal: never remain gravity-disabled, upside-down, perched, or descending mid-air
 		this.setPerchedOnTrunk(false);
+		this.setNoGravity(false);
 		this.setClimbDescending(false);
 
 		boolean activelyPushing = this.getNavigation().isInProgress()
@@ -464,6 +466,81 @@ public abstract class AbstractClimbingCritterEntity extends AbstractCritterEntit
 		}
 		this.passiveClimbTicks = 0;
 		this.setClimbFace(null);
+
+		// Anti-edge-hang fix: if resting onGround() with torso center hanging over empty air
+		// (only a tiny corner of the 0.65 hitbox catching a block edge), nudge cleanly onto solid support or off the edge!
+		if (this.onGround()) {
+			this.resolveBlockEdgeHanging();
+		}
+	}
+
+	/**
+	 * Prevents the gecko from standing frozen horizontally while 80% of its body hangs off a block edge
+	 * into empty air (held up only by a thin corner of its 0.65-wide bounding box).
+	 */
+	private void resolveBlockEdgeHanging() {
+		Level level = this.level();
+		double cx = this.getX();
+		double cy = this.getY();
+		double cz = this.getZ();
+
+		// Check whether the gecko's central torso footprint (+/-0.14) actually has solid ground beneath it
+		double coreR = 0.14D;
+		int x0 = Mth.floor(cx - coreR);
+		int x1 = Mth.floor(cx + coreR);
+		int z0 = Mth.floor(cz - coreR);
+		int z1 = Mth.floor(cz + coreR);
+		int yCheck = Mth.floor(cy - 0.08D);
+		BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+		for (int x = x0; x <= x1; x++) {
+			for (int z = z0; z <= z1; z++) {
+				cursor.set(x, yCheck, z);
+				if (!level.getBlockState(cursor).getCollisionShape(level, cursor).isEmpty()) {
+					return; // Solid support directly under center of body — standing naturally!
+				}
+			}
+		}
+
+		// Center is hanging over air! Find the supporting edge block touching our outer AABB rim
+		AABB box = this.getBoundingBox();
+		int bx0 = Mth.floor(box.minX);
+		int bx1 = Mth.floor(box.maxX);
+		int bz0 = Mth.floor(box.minZ);
+		int bz1 = Mth.floor(box.maxZ);
+		BlockPos support = null;
+		double bestDist = Double.MAX_VALUE;
+		for (int x = bx0; x <= bx1; x++) {
+			for (int z = bz0; z <= bz1; z++) {
+				cursor.set(x, yCheck, z);
+				if (!level.getBlockState(cursor).getCollisionShape(level, cursor).isEmpty()) {
+					double d = (x + 0.5D - cx) * (x + 0.5D - cx) + (z + 0.5D - cz) * (z + 0.5D - cz);
+					if (d < bestDist) {
+						bestDist = d;
+						support = cursor.immutable();
+					}
+				}
+			}
+		}
+		if (support == null) {
+			return;
+		}
+
+		double toSupX = (support.getX() + 0.5D) - cx;
+		double toSupZ = (support.getZ() + 0.5D) - cz;
+		double len = Math.max(0.001D, Math.hypot(toSupX, toSupZ));
+		boolean canStandOnSupport = level.getBlockState(support.above()).getCollisionShape(level, support.above()).isEmpty();
+
+		if (canStandOnSupport) {
+			// Pull gently back onto the solid top of the supporting block so it doesn't float off the edge!
+			double nx = (toSupX / len) * 0.11D;
+			double nz = (toSupZ / len) * 0.11D;
+			this.setDeltaMovement(nx, this.getDeltaMovement().y, nz);
+		} else {
+			// A wall/log sits on top of the supporting edge — push cleanly outward off the 1cm snag so gravity takes over!
+			double ox = -(toSupX / len) * 0.12D;
+			double oz = -(toSupZ / len) * 0.12D;
+			this.setDeltaMovement(ox, -0.08D, oz);
+		}
 	}
 
 	/**
@@ -600,7 +677,8 @@ public abstract class AbstractClimbingCritterEntity extends AbstractCritterEntit
 	protected @Nullable BlockPos findAdjacentClimbablePos(final Direction dir) {
 		AABB box = this.getBoundingBox();
 		double probe = 0.15D;
-		double shrink = 0.11D;
+		// Require the central torso core (+/-0.125) to touch the vertical face — never cling/perch off a tiny corner!
+		double shrink = 0.20D;
 		double minY = box.minY + 0.04D;
 		double maxY = Math.max(minY + 0.05D, box.maxY - 0.04D);
 
@@ -798,7 +876,7 @@ public abstract class AbstractClimbingCritterEntity extends AbstractCritterEntit
 				case APPROACH -> !this.mob.isOnGroundOuting() && this.phaseTicks < 220 && this.stuckTicks < 28;
 				case CLIMB_UP -> this.phaseTicks < 360 && this.stuckTicks < 24;
 				case CEILING_CRAWL -> this.phaseTicks < this.ceilingDuration + 50 && this.stuckTicks < 20 && this.mob.hasCeilingAbove();
-				case PERCH -> this.mob.hasAdjacentClimbableSurface(this.climbDir);
+				case PERCH -> !this.mob.onGround() && this.mob.hasAdjacentClimbableSurface(this.climbDir);
 				case CLIMB_DOWN -> this.phaseTicks < 360 && this.stuckTicks < 20 && !this.mob.onGround() && this.mob.hasAdjacentClimbableSurface(this.climbDir);
 			};
 		}
@@ -1297,20 +1375,59 @@ public abstract class AbstractClimbingCritterEntity extends AbstractCritterEntit
 		}
 
 		private boolean selectClimbTarget() {
-			// 1. Always prefer our bound home tree first!
+			BlockPos origin = this.mob.blockPosition();
+			// 1. If already elevated (e.g. standing on canopy leaves/branches above the home base),
+			//    look for a reachable vertical trunk/branch/leaf wall RIGHT AT THIS Y LEVEL first so we never
+			//    stall on a canopy edge trying to pathfind down a 6-block cliff to ground!
 			BlockPos home = this.mob.getHomeTreePos();
-			if (home != null && this.mob.isValidHomeAnchor(home) && home.distSqr(this.mob.blockPosition()) <= 24 * 24) {
+			if (home != null && origin.getY() > home.getY() + 2) {
+				BlockPos localAnchor = this.findLocalReachableAnchor(5);
+				if (localAnchor != null && this.tryBuildApproachForAnchor(localAnchor)) {
+					return true;
+				}
+			}
+			// 2. Prefer our bound home tree when reachable from current height!
+			if (home != null && this.mob.isValidHomeAnchor(home)
+				&& home.distSqr(origin) <= 24 * 24
+				&& Math.abs(home.getY() - origin.getY()) <= 3) {
 				if (this.tryBuildApproachForAnchor(home)) {
 					return true;
 				}
 			}
-			// 2. Otherwise search nearby for the best tree bark / leaves / climbable vertical wall and bind it as home!
+			// 3. Otherwise search nearby for a reachable tree bark / leaves / vertical surface and bind it as home!
 			BlockPos found = this.mob.findNearestHomeAnchor(14);
-			if (found != null && this.tryBuildApproachForAnchor(found)) {
-				this.mob.setHomeTreePos(found);
+			if (found != null && Math.abs(found.getY() - origin.getY()) <= 3 && this.tryBuildApproachForAnchor(found)) {
+				if (home == null || !this.mob.isValidHomeAnchor(home)) {
+					this.mob.setHomeTreePos(found);
+				}
 				return true;
 			}
 			return false;
+		}
+
+		private @Nullable BlockPos findLocalReachableAnchor(final int radius) {
+			Level level = this.mob.level();
+			BlockPos origin = this.mob.blockPosition();
+			BlockPos best = null;
+			double bestScore = Double.MAX_VALUE;
+			BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+			for (int dx = -radius; dx <= radius; dx++) {
+				for (int dz = -radius; dz <= radius; dz++) {
+					for (int dy = -1; dy <= 1; dy++) {
+						cursor.set(origin.getX() + dx, origin.getY() + dy, origin.getZ() + dz);
+						int prio = this.mob.getSurfacePriority(level.getBlockState(cursor), cursor);
+						if (prio <= 0 || !this.mob.isClimbableSurface(cursor.above())) {
+							continue;
+						}
+						double score = origin.distSqr(cursor) + (3 - prio) * 40.0D;
+						if (score < bestScore) {
+							bestScore = score;
+							best = cursor.immutable();
+						}
+					}
+				}
+			}
+			return best;
 		}
 
 		private boolean tryBuildApproachForAnchor(final BlockPos anchor) {

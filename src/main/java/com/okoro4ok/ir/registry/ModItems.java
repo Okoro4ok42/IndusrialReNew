@@ -82,6 +82,7 @@ public final class ModItems {
 	);
 
 	public static final Item SIMPLE_MANIPULATOR = registerItem("simple_manipulator", Item::new, new Item.Properties());
+	public static final Item RUBBER_RESIN = registerItem("rubber_resin", Item::new, new Item.Properties());
 	public static final Item SILICONE = registerItem("silicone", Item::new, new Item.Properties());
 	public static final Item PLACER = registerBlock("placer", ModBlocks.PLACER, new Item.Properties());
 	public static final Item BREAKER = registerBlock("breaker", ModBlocks.BREAKER, new Item.Properties());
@@ -327,6 +328,7 @@ public final class ModItems {
 				output.accept(RUBBER_SAPLING);
 				output.accept(RUBBER_LOG);
 				output.accept(RUBBER_LOG_SAP);
+				output.accept(RUBBER_RESIN);
 				output.accept(STRIPPED_RUBBER_LOG);
 				output.accept(RUBBER_WOOD);
 				output.accept(STRIPPED_RUBBER_WOOD);
@@ -517,6 +519,7 @@ public final class ModItems {
 
 		CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.INGREDIENTS).register(output -> {
 			output.accept(SIMPLE_MANIPULATOR);
+			output.accept(RUBBER_RESIN);
 			output.accept(SILICONE);
 			output.accept(RAW_TIN);
 			output.accept(TIN_INGOT);
