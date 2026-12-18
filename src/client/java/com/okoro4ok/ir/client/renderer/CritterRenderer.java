@@ -62,7 +62,7 @@ public class CritterRenderer<T extends AbstractCritterEntity, M extends EntityMo
 		super.extractRenderState(entity, state, partialTicks);
 		state.scale *= this.renderScale;
 		if (entity.isBaby()) {
-			state.scale *= 0.55F;
+			state.scale *= 0.54F;
 		}
 		state.entityId = entity.getId();
 		state.variant = 0;
@@ -119,12 +119,16 @@ public class CritterRenderer<T extends AbstractCritterEntity, M extends EntityMo
 			state.eatAmount = otter.getEatAmount(partialTicks);
 			state.begAmount = otter.getBegAmount(partialTicks);
 			state.hasPebble = otter.hasPebble();
+			state.pebbleVariant = otter.getPebbleVariant();
+			state.leftHanded = otter.isLeftHandedPaw();
 		} else {
 			state.swimAmount = 0.0F;
 			state.floating = false;
 			state.eatAmount = 0.0F;
 			state.begAmount = 0.0F;
 			state.hasPebble = false;
+			state.pebbleVariant = 0;
+			state.leftHanded = false;
 		}
 
 		if (entity instanceof JumpingSpiderEntity spider) {

@@ -157,6 +157,9 @@ public abstract class AbstractClimbingCritterEntity extends AbstractCritterEntit
 	 * Subclasses override this to pause climbing when hunting, curled up, etc.
 	 */
 	protected boolean canStartClimbing() {
+		if (this.isBabyTooFarFromParent(3.0D)) {
+			return false;
+		}
 		return !this.isActivelyHunting();
 	}
 

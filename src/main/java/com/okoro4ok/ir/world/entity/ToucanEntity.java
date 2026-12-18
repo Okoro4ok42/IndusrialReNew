@@ -111,7 +111,7 @@ public class ToucanEntity extends AbstractCritterEntity {
 
 	@Override
 	public boolean isFood(final ItemStack stack) {
-		return stack.is(ItemTags.PARROT_FOOD) || stack.is(Items.MELON_SLICE) || stack.is(Items.GLOW_BERRIES);
+		return stack.is(Items.APPLE);
 	}
 
 	@Override

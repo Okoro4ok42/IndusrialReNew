@@ -83,12 +83,12 @@ public class ToucanModel extends EntityModel<CritterRenderState> {
 		this.head.yRot += Mth.clamp(state.yRot, -45.0F, 45.0F) * Mth.DEG_TO_RAD * 0.65F;
 		this.head.xRot += Mth.clamp(state.xRot, -30.0F, 30.0F) * Mth.DEG_TO_RAD * 0.65F;
 
-		// Classic Minecraft baby proportions: adorable oversized head!
+		// Unified classic Minecraft baby proportions: small body + big head!
 		if (state.isBaby) {
-			this.head.xScale = 1.60F;
-			this.head.yScale = 1.60F;
-			this.head.zScale = 1.60F;
-			this.head.y -= 0.40F;
+			this.head.xScale = 1.70F;
+			this.head.yScale = 1.70F;
+			this.head.zScale = 1.70F;
+			this.head.y -= 0.45F;
 		}
 	}
 

@@ -22,6 +22,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.SpawnGroupData;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.ai.goal.AvoidEntityGoal;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
 import net.minecraft.world.entity.animal.Animal;
@@ -116,6 +117,13 @@ public class RolyPolyEntity extends AbstractClimbingCritterEntity {
 			.add(Attributes.MAX_HEALTH, 10.0D)
 			.add(Attributes.ARMOR, 6.0D)
 			.add(Attributes.MOVEMENT_SPEED, 0.21D);
+	}
+
+	@Override
+	protected void registerGoals() {
+		super.registerGoals();
+		this.goalSelector.addGoal(1, new RolyPolyAvoidPredatorGoal<>(this, GeckoEntity.class, 6.5F, 1.15D, 1.40D));
+		this.goalSelector.addGoal(1, new RolyPolyAvoidPredatorGoal<>(this, JumpingSpiderEntity.class, 6.5F, 1.15D, 1.40D));
 	}
 
 	@Override
@@ -290,11 +298,7 @@ public class RolyPolyEntity extends AbstractClimbingCritterEntity {
 
 	@Override
 	public boolean isFood(final ItemStack stack) {
-		return stack.is(Items.BROWN_MUSHROOM)
-			|| stack.is(Items.RED_MUSHROOM)
-			|| stack.is(Items.MOSS_BLOCK)
-			|| stack.is(Items.MOSS_CARPET)
-			|| stack.is(ItemTags.LEAVES);
+		return stack.is(Items.HANGING_ROOTS);
 	}
 
 	@Override
@@ -323,5 +327,30 @@ public class RolyPolyEntity extends AbstractClimbingCritterEntity {
 	@Override
 	protected void playStepSound(final BlockPos pos, final BlockState state) {
 		this.playSound(SoundEvents.SILVERFISH_STEP, 0.10F, 1.35F + this.random.nextFloat() * 0.2F);
+	}
+
+	private static final class RolyPolyAvoidPredatorGoal<T extends LivingEntity> extends AvoidEntityGoal<T> {
+		private final RolyPolyEntity rolyPoly;
+
+		private RolyPolyAvoidPredatorGoal(
+			final RolyPolyEntity rolyPoly,
+			final Class<T> predatorClass,
+			final float maxDistance,
+			final double walkSpeed,
+			final double sprintSpeed
+		) {
+			super(rolyPoly, predatorClass, maxDistance, walkSpeed, sprintSpeed);
+			this.rolyPoly = rolyPoly;
+		}
+
+		@Override
+		public boolean canUse() {
+			return !this.rolyPoly.isCurled() && super.canUse();
+		}
+
+		@Override
+		public boolean canContinueToUse() {
+			return !this.rolyPoly.isCurled() && super.canContinueToUse();
+		}
 	}
 }

@@ -28,12 +28,14 @@ public class CritterRenderState extends LivingEntityRenderState {
 	public float chewPhase;
 	public float leftEyeBlink;
 	public float rightEyeBlink;
-	// Otter amphibious swim/float/eat/beg fields
+	// Otter amphibious swim/float/eat/beg/pebble fields
 	public float swimAmount;
 	public boolean floating;
 	public float eatAmount;
 	public float begAmount;
 	public boolean hasPebble;
+	public int pebbleVariant;
+	public boolean leftHanded;
 	// Jumping spider leap & Roly-Poly curl fields
 	public float leapAmount;
 	public float curlAmount;

@@ -117,13 +117,13 @@ public class JumpingSpiderModel extends EntityModel<CritterRenderState> {
 			this.leftLeg4.xRot += 0.35F * leap;
 		}
 
-		// Classic Minecraft baby proportions: oversized cute spider head!
+		// Unified classic Minecraft baby proportions: small body + big head!
 		if (state.isBaby) {
-			this.headRotation.xScale = 1.65F;
-			this.headRotation.yScale = 1.65F;
-			this.headRotation.zScale = 1.65F;
-			this.headRotation.y -= 0.30F;
-			this.headRotation.z -= 0.35F;
+			this.headRotation.xScale = 1.70F;
+			this.headRotation.yScale = 1.70F;
+			this.headRotation.zScale = 1.70F;
+			this.headRotation.y -= 0.35F;
+			this.headRotation.z -= 0.40F;
 		}
 	}
 

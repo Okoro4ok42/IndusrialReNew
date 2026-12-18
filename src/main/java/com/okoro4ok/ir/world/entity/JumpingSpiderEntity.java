@@ -3,7 +3,10 @@ package com.okoro4ok.ir.world.entity;
 import com.okoro4ok.ir.registry.ModEntities;
 import java.util.Comparator;
 import java.util.EnumSet;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
@@ -40,12 +43,14 @@ import org.jspecify.annotations.Nullable;
  */
 public class JumpingSpiderEntity extends AbstractClimbingCritterEntity {
 	public static final int VARIANT_COUNT = 8;
+	private static final long FAILED_ROLY_POLY_COOLDOWN_TICKS = 24_000L;
 
 	private static final EntityDataAccessor<Integer> DATA_VARIANT = SynchedEntityData.defineId(
 		JumpingSpiderEntity.class,
 		EntityDataSerializers.INT
 	);
 
+	private final Map<UUID, Long> failedRolyPolyCooldowns = new HashMap<>();
 	private int hopCooldown = 60;
 	private boolean huntingPrey;
 	private float prevLeapAmount;
@@ -68,12 +73,55 @@ public class JumpingSpiderEntity extends AbstractClimbingCritterEntity {
 	protected void addAdditionalSaveData(final ValueOutput output) {
 		super.addAdditionalSaveData(output);
 		output.putInt("Variant", this.getVariant());
+		long now = this.level().getGameTime();
+		StringBuilder sb = new StringBuilder();
+		this.failedRolyPolyCooldowns.entrySet().removeIf(e -> e.getValue() <= now);
+		for (Map.Entry<UUID, Long> entry : this.failedRolyPolyCooldowns.entrySet()) {
+			if (!sb.isEmpty()) {
+				sb.append(';');
+			}
+			sb.append(entry.getKey()).append('=').append(entry.getValue());
+		}
+		if (!sb.isEmpty()) {
+			output.putString("FailedRolyCooldowns", sb.toString());
+		}
 	}
 
 	@Override
 	protected void readAdditionalSaveData(final ValueInput input) {
 		super.readAdditionalSaveData(input);
 		this.setVariant(Mth.clamp(input.getIntOr("Variant", 0), 0, VARIANT_COUNT - 1));
+		this.failedRolyPolyCooldowns.clear();
+		String raw = input.getStringOr("FailedRolyCooldowns", "");
+		if (!raw.isEmpty()) {
+			for (String part : raw.split(";")) {
+				int eq = part.indexOf('=');
+				if (eq > 0 && eq < part.length() - 1) {
+					try {
+						UUID id = UUID.fromString(part.substring(0, eq));
+						long until = Long.parseLong(part.substring(eq + 1));
+						this.failedRolyPolyCooldowns.put(id, until);
+					} catch (IllegalArgumentException ignored) {
+					}
+				}
+			}
+		}
+	}
+
+	public boolean canHuntRolyPoly(final RolyPolyEntity rolyPoly) {
+		Long until = this.failedRolyPolyCooldowns.get(rolyPoly.getUUID());
+		if (until == null) {
+			return true;
+		}
+		if (this.level().getGameTime() >= until) {
+			this.failedRolyPolyCooldowns.remove(rolyPoly.getUUID());
+			return true;
+		}
+		return false;
+	}
+
+	public void recordFailedRolyPolyHunt(final RolyPolyEntity rolyPoly) {
+		this.failedRolyPolyCooldowns.put(rolyPoly.getUUID(), this.level().getGameTime() + FAILED_ROLY_POLY_COOLDOWN_TICKS);
 	}
 
 	@Override
@@ -171,9 +219,7 @@ public class JumpingSpiderEntity extends AbstractClimbingCritterEntity {
 
 	@Override
 	public boolean isFood(final ItemStack stack) {
-		return stack.is(Items.SPIDER_EYE)
-			|| stack.is(Items.SLIME_BALL)
-			|| stack.is(Items.SWEET_BERRIES);
+		return stack.is(Items.ROTTEN_FLESH);
 	}
 
 	@Override
@@ -245,7 +291,9 @@ public class JumpingSpiderEntity extends AbstractClimbingCritterEntity {
 			List<RolyPolyEntity> prey = this.spider.level().getEntitiesOfClass(
 				RolyPolyEntity.class,
 				this.spider.getBoundingBox().inflate(DETECT_RANGE, 3.0D, DETECT_RANGE),
-				rolyPoly -> rolyPoly.isAvailablePrey() && this.spider.hasLineOfSight(rolyPoly)
+				rolyPoly -> rolyPoly.isAvailablePrey()
+					&& this.spider.canHuntRolyPoly(rolyPoly)
+					&& this.spider.hasLineOfSight(rolyPoly)
 			);
 			this.target = prey.stream()
 				.min(Comparator.comparingDouble(this.spider::distanceToSqr))
@@ -257,6 +305,7 @@ public class JumpingSpiderEntity extends AbstractClimbingCritterEntity {
 		public boolean canContinueToUse() {
 			return this.target != null
 				&& this.target.isAvailablePrey()
+				&& this.spider.canHuntRolyPoly(this.target)
 				&& this.ticks < 90
 				&& this.spider.distanceToSqr(this.target) <= (DETECT_RANGE + 2.0D) * (DETECT_RANGE + 2.0D);
 		}
@@ -281,6 +330,9 @@ public class JumpingSpiderEntity extends AbstractClimbingCritterEntity {
 				boolean eaten = this.target.tryPredatorAttack(this.spider);
 				if (eaten) {
 					this.spider.playSound(SoundEvents.GENERIC_EAT.value(), 0.55F, 1.55F);
+				} else {
+					// 70% escape: remember this specific roly-poly and don't hunt it again for 1 full Minecraft day (24,000 ticks)!
+					this.spider.recordFailedRolyPolyHunt(this.target);
 				}
 				this.target = null;
 				return;

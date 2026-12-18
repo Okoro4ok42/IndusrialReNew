@@ -16,6 +16,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.FluidTags;
+import net.minecraft.tags.ItemTags;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.DifficultyInstance;
@@ -32,7 +33,6 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.control.SmoothSwimmingLookControl;
 import net.minecraft.world.entity.ai.control.SmoothSwimmingMoveControl;
 import net.minecraft.world.entity.ai.goal.BreedGoal;
-import net.minecraft.world.entity.ai.goal.FollowParentGoal;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
 import net.minecraft.world.entity.ai.goal.PanicGoal;
@@ -65,9 +65,11 @@ import org.jspecify.annotations.Nullable;
 /**
  * Amphibious river otter ported from Critters and Companions:
  * - Swims smoothly underwater and occasionally floats playfully on its back.
- * - Spawns with a favorite pebble (1 of 4 shapes) with a 60% chance.
- * - Stands on its hind legs and begs like a cat when a player shows any stone block.
- * - Trades its pebble for a dropped stone block!
+ * - Spawns with a favorite pebble (1 of 4 shapes) with a 60% chance, visibly held in its paw.
+ * - 11% chance to spawn left-handed (vanilla Minecraft left-handed chance), holding its pebble in the left paw.
+ * - Only the single nearest eligible otter approaches and stands on its hind legs begging when a player holds stone.
+ * - Trades its pebble for 1 stone block via right-click OR by picking up a dropped stone block!
+ * - Breeds with any fish except pufferfish.
  */
 public class OtterEntity extends AbstractCritterEntity {
 	public static final int PEBBLE_VARIANT_COUNT = 4;
@@ -92,6 +94,10 @@ public class OtterEntity extends AbstractCritterEntity {
 		OtterEntity.class,
 		EntityDataSerializers.INT
 	);
+	private static final EntityDataAccessor<Boolean> DATA_LEFT_HANDED = SynchedEntityData.defineId(
+		OtterEntity.class,
+		EntityDataSerializers.BOOLEAN
+	);
 
 	private int floatTicks;
 	private int floatCooldown = 120;
@@ -110,9 +116,12 @@ public class OtterEntity extends AbstractCritterEntity {
 		this.moveControl = new SmoothSwimmingMoveControl<>(this, 85, 10, 0.35F, 0.65F, true);
 		this.lookControl = new SmoothSwimmingLookControl(this, 10);
 		this.setPathfindingMalus(PathType.WATER, 0.0F);
-		if (!level.isClientSide() && this.random.nextFloat() < 0.60F) {
-			this.setHasPebble(true);
-			this.setPebbleVariant(this.random.nextInt(PEBBLE_VARIANT_COUNT));
+		if (!level.isClientSide()) {
+			this.setLeftHandedPaw(this.random.nextFloat() < 0.11F);
+			if (this.random.nextFloat() < 0.60F) {
+				this.setHasPebble(true);
+				this.setPebbleVariant(this.random.nextInt(PEBBLE_VARIANT_COUNT));
+			}
 		}
 	}
 
@@ -124,6 +133,7 @@ public class OtterEntity extends AbstractCritterEntity {
 		builder.define(DATA_BEGGING, false);
 		builder.define(DATA_HAS_PEBBLE, false);
 		builder.define(DATA_PEBBLE_VARIANT, 0);
+		builder.define(DATA_LEFT_HANDED, false);
 	}
 
 	@Override
@@ -131,6 +141,7 @@ public class OtterEntity extends AbstractCritterEntity {
 		super.addAdditionalSaveData(output);
 		output.putBoolean("HasPebble", this.hasPebble());
 		output.putInt("PebbleVariant", this.getPebbleVariant());
+		output.putBoolean("LeftHandedPaw", this.isLeftHandedPaw());
 	}
 
 	@Override
@@ -138,6 +149,7 @@ public class OtterEntity extends AbstractCritterEntity {
 		super.readAdditionalSaveData(input);
 		this.setHasPebble(input.getBooleanOr("HasPebble", false));
 		this.setPebbleVariant(Mth.clamp(input.getIntOr("PebbleVariant", 0), 0, PEBBLE_VARIANT_COUNT - 1));
+		this.setLeftHandedPaw(input.getBooleanOr("LeftHandedPaw", false));
 	}
 
 	@Override
@@ -147,6 +159,7 @@ public class OtterEntity extends AbstractCritterEntity {
 		final EntitySpawnReason spawnReason,
 		final @Nullable SpawnGroupData groupData
 	) {
+		this.setLeftHandedPaw(level.getRandom().nextFloat() < 0.11F);
 		if (level.getRandom().nextFloat() < 0.60F) {
 			this.setHasPebble(true);
 			this.setPebbleVariant(level.getRandom().nextInt(PEBBLE_VARIANT_COUNT));
@@ -171,15 +184,15 @@ public class OtterEntity extends AbstractCritterEntity {
 	@Override
 	protected void registerGoals() {
 		this.goalSelector.addGoal(1, new PanicGoal(this, 1.45D));
+		this.goalSelector.addGoal(2, new StrictFollowParentGoal(this, 1.32D));
 		this.goalSelector.addGoal(2, new OtterTradeStoneGoal(this));
 		this.goalSelector.addGoal(3, new OtterBegForStoneGoal(this));
 		this.goalSelector.addGoal(4, new BreedGoal(this, 1.05D));
 		this.goalSelector.addGoal(5, new TemptGoal(this, 1.15D, this::isFood, false));
-		this.goalSelector.addGoal(6, new RandomSwimmingGoal(this, 1.0D, 30));
-		this.goalSelector.addGoal(7, new RandomStrollGoal(this, 1.0D, 45));
-		this.goalSelector.addGoal(8, new FollowParentGoal(this, 1.1D));
-		this.goalSelector.addGoal(9, new LookAtPlayerGoal(this, Player.class, 6.0F));
-		this.goalSelector.addGoal(10, new RandomLookAroundGoal(this));
+		this.goalSelector.addGoal(6, new BabyParentLeashedGoal(this, new RandomSwimmingGoal(this, 1.0D, 30)));
+		this.goalSelector.addGoal(7, new BabyParentLeashedGoal(this, new RandomStrollGoal(this, 1.0D, 45)));
+		this.goalSelector.addGoal(8, new LookAtPlayerGoal(this, Player.class, 6.0F));
+		this.goalSelector.addGoal(9, new RandomLookAroundGoal(this));
 	}
 
 	@Override
@@ -227,6 +240,14 @@ public class OtterEntity extends AbstractCritterEntity {
 		this.entityData.set(DATA_PEBBLE_VARIANT, Mth.clamp(variant, 0, PEBBLE_VARIANT_COUNT - 1));
 	}
 
+	public boolean isLeftHandedPaw() {
+		return this.entityData.get(DATA_LEFT_HANDED);
+	}
+
+	public void setLeftHandedPaw(final boolean leftHanded) {
+		this.entityData.set(DATA_LEFT_HANDED, leftHanded);
+	}
+
 	public ItemStack createPebbleStack() {
 		Item item = switch (this.getPebbleVariant()) {
 			case 1 -> ModItems.THICK_PEBBLE;
@@ -235,6 +256,33 @@ public class OtterEntity extends AbstractCritterEntity {
 			default -> ModItems.PEBBLE;
 		};
 		return new ItemStack(item);
+	}
+
+	/**
+	 * Returns true ONLY if this otter is the single closest eligible otter (holding a pebble)
+	 * to {@code targetPos} within 12 blocks, preventing an entire pack of otters from crowding the player.
+	 */
+	public boolean isClosestTradingOtterTo(final Vec3 targetPos) {
+		if (!this.hasPebble() || this.hurtTime > 0) {
+			return false;
+		}
+		double myDistSq = this.position().distanceToSqr(targetPos);
+		List<OtterEntity> nearby = this.level().getEntitiesOfClass(
+			OtterEntity.class,
+			this.getBoundingBox().inflate(12.0D, 6.0D, 12.0D),
+			other -> other != this
+				&& other.isAlive()
+				&& other.hasPebble()
+				&& other.hurtTime <= 0
+				&& !other.isInWater()
+		);
+		for (OtterEntity other : nearby) {
+			double otherDistSq = other.position().distanceToSqr(targetPos);
+			if (otherDistSq < myDistSq - 0.01D || (Math.abs(otherDistSq - myDistSq) <= 0.01D && other.getId() < this.getId())) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	/**
@@ -361,6 +409,32 @@ public class OtterEntity extends AbstractCritterEntity {
 	@Override
 	public InteractionResult mobInteract(final Player player, final InteractionHand hand) {
 		ItemStack stack = player.getItemInHand(hand);
+
+		// Right-click trade: take ONLY 1 stone block and hand over the otter's pebble!
+		if (this.hasPebble() && isTradeableStone(stack)) {
+			if (!this.level().isClientSide()) {
+				if (!player.getAbilities().instabuild) {
+					stack.shrink(1);
+				}
+				ItemStack pebbleStack = this.createPebbleStack();
+				this.setHasPebble(false);
+				this.setBegging(false);
+				if (!player.getInventory().add(pebbleStack)) {
+					ItemEntity overflow = new ItemEntity(
+						this.level(),
+						player.getX(),
+						player.getY() + 0.3D,
+						player.getZ(),
+						pebbleStack
+					);
+					overflow.setPickUpDelay(0);
+					this.level().addFreshEntity(overflow);
+				}
+				this.celebrateTrade();
+			}
+			return InteractionResult.SUCCESS;
+		}
+
 		boolean wasFood = this.isFood(stack);
 		InteractionResult result = super.mobInteract(player, hand);
 		if (wasFood && result.consumesAction() && !this.level().isClientSide()) {
@@ -371,9 +445,29 @@ public class OtterEntity extends AbstractCritterEntity {
 		return result;
 	}
 
+	private void celebrateTrade() {
+		this.eatTicks = 20;
+		this.setEating(true);
+		this.playSound(ModSounds.OTTER_AMBIENT, 1.0F, 1.15F);
+		if (this.level() instanceof ServerLevel serverLevel) {
+			serverLevel.sendParticles(
+				ParticleTypes.HEART,
+				this.getX(),
+				this.getY() + 0.65D,
+				this.getZ(),
+				5,
+				0.25D,
+				0.20D,
+				0.25D,
+				0.02D
+			);
+		}
+	}
+
 	@Override
 	public boolean isFood(final ItemStack stack) {
-		return stack.is(Items.COD) || stack.is(Items.SALMON) || stack.is(Items.TROPICAL_FISH);
+		// Any fish EXCEPT pufferfish!
+		return stack.is(ItemTags.FISHES) && !stack.is(Items.PUFFERFISH);
 	}
 
 	@Override
@@ -418,10 +512,12 @@ public class OtterEntity extends AbstractCritterEntity {
 	}
 
 	/**
-	 * Stands up on hind legs and waves front paws like a begging cat when a player holds any stone block nearby!
+	 * ONLY the single nearest otter carrying a pebble approaches the stone-holding player,
+	 * stands upright on its hind legs, and waves its paws like a begging cat while showing its pebble!
 	 */
 	private static final class OtterBegForStoneGoal extends Goal {
-		private static final double BEG_RANGE = 7.5D;
+		private static final double BEG_RANGE = 8.0D;
+		private static final double STOP_APPROACH_DIST = 2.6D;
 		private final OtterEntity otter;
 		private @Nullable Player player;
 
@@ -432,11 +528,18 @@ public class OtterEntity extends AbstractCritterEntity {
 
 		@Override
 		public boolean canUse() {
-			if (this.otter.isInWater() || this.otter.hurtTime > 0 || this.otter.isEating()) {
+			if (this.otter.isInWater() || this.otter.hurtTime > 0 || this.otter.isEating() || !this.otter.hasPebble()) {
 				return false;
 			}
-			this.player = this.findStoneHoldingPlayer();
-			return this.player != null;
+			if (this.otter.isBabyTooFarFromParent(3.2D)) {
+				return false;
+			}
+			Player found = this.findStoneHoldingPlayer();
+			if (found == null || !this.otter.isClosestTradingOtterTo(found.position())) {
+				return false;
+			}
+			this.player = found;
+			return true;
 		}
 
 		@Override
@@ -445,14 +548,16 @@ public class OtterEntity extends AbstractCritterEntity {
 				&& this.player.isAlive()
 				&& !this.otter.isInWater()
 				&& this.otter.hurtTime <= 0
+				&& this.otter.hasPebble()
+				&& !this.otter.isBabyTooFarFromParent(3.6D)
 				&& this.otter.distanceToSqr(this.player) <= (BEG_RANGE + 1.5D) * (BEG_RANGE + 1.5D)
-				&& isPlayerHoldingStone(this.player);
+				&& isPlayerHoldingStone(this.player)
+				&& this.otter.isClosestTradingOtterTo(this.player.position());
 		}
 
 		@Override
 		public void start() {
 			this.otter.getNavigation().stop();
-			this.otter.setBegging(true);
 		}
 
 		@Override
@@ -460,20 +565,28 @@ public class OtterEntity extends AbstractCritterEntity {
 			if (this.player == null) {
 				return;
 			}
-			this.otter.getNavigation().stop();
 			this.otter.getLookControl().setLookAt(this.player, 35.0F, 35.0F);
-			double dx = this.player.getX() - this.otter.getX();
-			double dz = this.player.getZ() - this.otter.getZ();
-			float desiredYaw = (float) (Mth.atan2(dz, dx) * Mth.RAD_TO_DEG) - 90.0F;
-			float nextYaw = Mth.approachDegrees(this.otter.getYRot(), desiredYaw, 18.0F);
-			this.otter.setYRot(nextYaw);
-			this.otter.yBodyRot = nextYaw;
-			this.otter.yHeadRot = nextYaw;
+			double distSq = this.otter.distanceToSqr(this.player);
+			if (distSq > STOP_APPROACH_DIST * STOP_APPROACH_DIST) {
+				this.otter.setBegging(false);
+				this.otter.getNavigation().moveTo(this.player, 1.08D);
+			} else {
+				this.otter.getNavigation().stop();
+				this.otter.setBegging(true);
+				double dx = this.player.getX() - this.otter.getX();
+				double dz = this.player.getZ() - this.otter.getZ();
+				float desiredYaw = (float) (Mth.atan2(dz, dx) * Mth.RAD_TO_DEG) - 90.0F;
+				float nextYaw = Mth.approachDegrees(this.otter.getYRot(), desiredYaw, 18.0F);
+				this.otter.setYRot(nextYaw);
+				this.otter.yBodyRot = nextYaw;
+				this.otter.yHeadRot = nextYaw;
+			}
 		}
 
 		@Override
 		public void stop() {
 			this.otter.setBegging(false);
+			this.otter.getNavigation().stop();
 			this.player = null;
 		}
 
@@ -494,7 +607,8 @@ public class OtterEntity extends AbstractCritterEntity {
 	}
 
 	/**
-	 * Picks up a dropped stone block near the otter and tosses the otter's own pebble back to the player!
+	 * ONLY the single nearest otter carrying a pebble trots over to pick up 1 dropped stone block
+	 * and tosses its pebble back to the player!
 	 */
 	private static final class OtterTradeStoneGoal extends Goal {
 		private static final double SEARCH_RANGE = 6.5D;
@@ -512,8 +626,12 @@ public class OtterEntity extends AbstractCritterEntity {
 			if (this.otter.hurtTime > 0 || !this.otter.hasPebble()) {
 				return false;
 			}
-			this.targetStone = this.findNearbyDroppedStone();
-			return this.targetStone != null;
+			ItemEntity found = this.findNearbyDroppedStone();
+			if (found == null || !this.otter.isClosestTradingOtterTo(found.position())) {
+				return false;
+			}
+			this.targetStone = found;
+			return true;
 		}
 
 		@Override
@@ -523,7 +641,8 @@ public class OtterEntity extends AbstractCritterEntity {
 				&& !this.targetStone.getItem().isEmpty()
 				&& this.otter.hasPebble()
 				&& this.ticks < 120
-				&& this.otter.distanceToSqr(this.targetStone) <= (SEARCH_RANGE + 2.0D) * (SEARCH_RANGE + 2.0D);
+				&& this.otter.distanceToSqr(this.targetStone) <= (SEARCH_RANGE + 2.0D) * (SEARCH_RANGE + 2.0D)
+				&& this.otter.isClosestTradingOtterTo(this.targetStone.position());
 		}
 
 		@Override
@@ -556,6 +675,7 @@ public class OtterEntity extends AbstractCritterEntity {
 		}
 
 		private void completeTrade(final ItemEntity stoneEntity) {
+			// Consume ONLY 1 stone from the dropped stack!
 			ItemStack stack = stoneEntity.getItem();
 			if (stack.getCount() <= 1) {
 				stoneEntity.discard();
@@ -588,23 +708,7 @@ public class OtterEntity extends AbstractCritterEntity {
 			}
 			droppedPebble.setPickUpDelay(10);
 			level.addFreshEntity(droppedPebble);
-
-			this.otter.eatTicks = 20;
-			this.otter.setEating(true);
-			this.otter.playSound(ModSounds.OTTER_AMBIENT, 1.0F, 1.15F);
-			if (level instanceof ServerLevel serverLevel) {
-				serverLevel.sendParticles(
-					ParticleTypes.HEART,
-					this.otter.getX(),
-					this.otter.getY() + 0.65D,
-					this.otter.getZ(),
-					5,
-					0.25D,
-					0.20D,
-					0.25D,
-					0.02D
-				);
-			}
+			this.otter.celebrateTrade();
 		}
 
 		private @Nullable ItemEntity findNearbyDroppedStone() {

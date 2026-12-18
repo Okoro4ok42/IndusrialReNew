@@ -94,12 +94,12 @@ public class GeckoModel extends EntityModel<CritterRenderState> {
 			this.tongue.xRot = -state.mouthOpen * 0.10F;
 			this.tongue.z = -1.60F - state.mouthOpen * 0.40F;
 		}
-		// Classic Minecraft baby proportions: adorable oversized head on a tiny body!
+		// Unified classic Minecraft baby proportions: small body + big head!
 		if (state.isBaby) {
-			this.head.xScale = 1.65F;
-			this.head.yScale = 1.65F;
-			this.head.zScale = 1.65F;
-			this.head.y -= 0.35F;
+			this.head.xScale = 1.70F;
+			this.head.yScale = 1.70F;
+			this.head.zScale = 1.70F;
+			this.head.y -= 0.40F;
 		}
 	}
 

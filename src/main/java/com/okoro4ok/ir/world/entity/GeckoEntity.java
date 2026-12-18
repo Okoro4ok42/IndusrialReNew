@@ -3,7 +3,10 @@ package com.okoro4ok.ir.world.entity;
 import com.okoro4ok.ir.registry.ModEntities;
 import java.util.Comparator;
 import java.util.EnumSet;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -30,6 +33,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
@@ -53,6 +58,10 @@ public class GeckoEntity extends AbstractClimbingCritterEntity {
 	private static final int BLINK_BOTH = 1;
 	private static final int BLINK_LEFT_THEN_RIGHT = 2;
 	private static final int BLINK_RIGHT_THEN_LEFT = 3;
+	private static final long FAILED_ROLY_POLY_COOLDOWN_TICKS = 24_000L;
+
+	// Per-target 1-full-Minecraft-day cooldown when a roly-poly escapes by curling up
+	private final Map<UUID, Long> failedRolyPolyCooldowns = new HashMap<>();
 
 	// Client-side smoothed pounce, wiggle, mouth, chew & comical mudskipper blink animation state
 	private float prevPounceCrouch;
@@ -79,6 +88,59 @@ public class GeckoEntity extends AbstractClimbingCritterEntity {
 	protected void defineSynchedData(final SynchedEntityData.Builder builder) {
 		super.defineSynchedData(builder);
 		builder.define(DATA_HUNT_PHASE, PHASE_NONE);
+	}
+
+	@Override
+	protected void addAdditionalSaveData(final ValueOutput output) {
+		super.addAdditionalSaveData(output);
+		long now = this.level().getGameTime();
+		StringBuilder sb = new StringBuilder();
+		this.failedRolyPolyCooldowns.entrySet().removeIf(e -> e.getValue() <= now);
+		for (Map.Entry<UUID, Long> entry : this.failedRolyPolyCooldowns.entrySet()) {
+			if (!sb.isEmpty()) {
+				sb.append(';');
+			}
+			sb.append(entry.getKey()).append('=').append(entry.getValue());
+		}
+		if (!sb.isEmpty()) {
+			output.putString("FailedRolyCooldowns", sb.toString());
+		}
+	}
+
+	@Override
+	protected void readAdditionalSaveData(final ValueInput input) {
+		super.readAdditionalSaveData(input);
+		this.failedRolyPolyCooldowns.clear();
+		String raw = input.getStringOr("FailedRolyCooldowns", "");
+		if (!raw.isEmpty()) {
+			for (String part : raw.split(";")) {
+				int eq = part.indexOf('=');
+				if (eq > 0 && eq < part.length() - 1) {
+					try {
+						UUID id = UUID.fromString(part.substring(0, eq));
+						long until = Long.parseLong(part.substring(eq + 1));
+						this.failedRolyPolyCooldowns.put(id, until);
+					} catch (IllegalArgumentException ignored) {
+					}
+				}
+			}
+		}
+	}
+
+	public boolean canHuntRolyPoly(final RolyPolyEntity rolyPoly) {
+		Long until = this.failedRolyPolyCooldowns.get(rolyPoly.getUUID());
+		if (until == null) {
+			return true;
+		}
+		if (this.level().getGameTime() >= until) {
+			this.failedRolyPolyCooldowns.remove(rolyPoly.getUUID());
+			return true;
+		}
+		return false;
+	}
+
+	public void recordFailedRolyPolyHunt(final RolyPolyEntity rolyPoly) {
+		this.failedRolyPolyCooldowns.put(rolyPoly.getUUID(), this.level().getGameTime() + FAILED_ROLY_POLY_COOLDOWN_TICKS);
 	}
 
 	public static AttributeSupplier.Builder createAttributes() {
@@ -264,7 +326,7 @@ public class GeckoEntity extends AbstractClimbingCritterEntity {
 
 	@Override
 	public boolean isFood(final ItemStack stack) {
-		return stack.is(Items.SLIME_BALL) || stack.is(Items.SPIDER_EYE);
+		return stack.is(Items.SLIME_BALL);
 	}
 
 	@Override
@@ -467,7 +529,8 @@ public class GeckoEntity extends AbstractClimbingCritterEntity {
 					this.caughtSlime = false;
 					this.gecko.playSound(SoundEvents.FROG_EAT, 0.75F, 1.45F);
 				} else {
-					// 70% escape: roly-poly bounced away and curled into a ball!
+					// 70% escape: remember this specific roly-poly and don't hunt it again for 1 full Minecraft day (24,000 ticks)!
+					this.gecko.recordFailedRolyPolyHunt(rolyPoly);
 					this.caughtPrey = false;
 					this.finishHunt();
 				}
@@ -528,7 +591,7 @@ public class GeckoEntity extends AbstractClimbingCritterEntity {
 				return slime.isTiny();
 			}
 			if (entity instanceof RolyPolyEntity rolyPoly) {
-				return rolyPoly.isAvailablePrey();
+				return rolyPoly.isAvailablePrey() && this.gecko.canHuntRolyPoly(rolyPoly);
 			}
 			return false;
 		}
@@ -557,7 +620,9 @@ public class GeckoEntity extends AbstractClimbingCritterEntity {
 			List<RolyPolyEntity> rolyPolys = this.gecko.level().getEntitiesOfClass(
 				RolyPolyEntity.class,
 				this.gecko.getBoundingBox().inflate(DETECT_RANGE, 3.0D, DETECT_RANGE),
-				rolyPoly -> rolyPoly.isAvailablePrey() && this.gecko.hasLineOfSight(rolyPoly)
+				rolyPoly -> rolyPoly.isAvailablePrey()
+					&& this.gecko.canHuntRolyPoly(rolyPoly)
+					&& this.gecko.hasLineOfSight(rolyPoly)
 			);
 			return rolyPolys.stream()
 				.min(Comparator.comparingDouble(this.gecko::distanceToSqr))
